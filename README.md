@@ -158,8 +158,6 @@ Team of two developers. According to the project plan I was responsible for the 
 
 The second developer worked on the frontend (BPMN editor, forms, task inbox) and the AI draft pipeline.
 
-> TODO: check this list and adjust it to what you actually did. Add a link to your teammate's GitHub profile if they agree.
-
 ## Кратко на русском
 
 Flowspace — дипломный прототип платформы для моделирования и исполнения BPMN-процессов (команда из двух человек).
