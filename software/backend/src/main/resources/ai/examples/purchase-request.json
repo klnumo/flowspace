@@ -1,0 +1,45 @@
+{
+  "description": "An employee requests a purchase and states the amount. Requests above 500000 need the director's decision, smaller ones are decided by the department head. Approved requests are paid by an accountant.",
+  "dsl": {
+    "schemaVersion": "1.0",
+    "process": {"key": "purchaseRequest", "name": "Purchase request", "version": 1},
+    "roles": [
+      {"id": "employeeRole", "name": "Employee"},
+      {"id": "headRole", "name": "Department head"},
+      {"id": "directorRole", "name": "Director"},
+      {"id": "accountantRole", "name": "Accountant"}
+    ],
+    "fields": [
+      {"id": "amount", "label": "Amount", "type": "number", "required": true, "minimum": 0},
+      {"id": "headApproved", "label": "Approved by department head", "type": "boolean", "required": true},
+      {"id": "directorApproved", "label": "Approved by director", "type": "boolean", "required": true}
+    ],
+    "elements": [
+      {"id": "startEvent", "type": "startEvent", "name": "Start"},
+      {"id": "requestTask", "type": "userTask", "name": "Request purchase", "roleRef": "employeeRole", "formFieldRefs": ["amount"]},
+      {"id": "amountGateway", "type": "exclusiveGateway", "name": "Above 500000?", "defaultFlowRef": "flowSmall"},
+      {"id": "directorTask", "type": "userTask", "name": "Director decision", "roleRef": "directorRole", "formFieldRefs": ["amount", "directorApproved"]},
+      {"id": "directorGateway", "type": "exclusiveGateway", "name": "Director approved?", "defaultFlowRef": "flowDirectorRejected"},
+      {"id": "headTask", "type": "userTask", "name": "Department head decision", "roleRef": "headRole", "formFieldRefs": ["amount", "headApproved"]},
+      {"id": "headGateway", "type": "exclusiveGateway", "name": "Head approved?", "defaultFlowRef": "flowHeadRejected"},
+      {"id": "payLargeTask", "type": "userTask", "name": "Pay purchase", "roleRef": "accountantRole", "formFieldRefs": ["amount"]},
+      {"id": "paySmallTask", "type": "userTask", "name": "Pay purchase", "roleRef": "accountantRole", "formFieldRefs": ["amount"]},
+      {"id": "endPaid", "type": "endEvent", "name": "Paid"},
+      {"id": "endRejected", "type": "endEvent", "name": "Rejected"}
+    ],
+    "flows": [
+      {"id": "flowStart", "sourceRef": "startEvent", "targetRef": "requestTask"},
+      {"id": "flowRequested", "sourceRef": "requestTask", "targetRef": "amountGateway"},
+      {"id": "flowLarge", "sourceRef": "amountGateway", "targetRef": "directorTask", "conditionExpression": "${amount > 500000}"},
+      {"id": "flowSmall", "sourceRef": "amountGateway", "targetRef": "headTask"},
+      {"id": "flowDirectorDone", "sourceRef": "directorTask", "targetRef": "directorGateway"},
+      {"id": "flowDirectorApproved", "sourceRef": "directorGateway", "targetRef": "payLargeTask", "conditionExpression": "${directorApproved == true}"},
+      {"id": "flowDirectorRejected", "sourceRef": "directorGateway", "targetRef": "endRejected"},
+      {"id": "flowHeadDone", "sourceRef": "headTask", "targetRef": "headGateway"},
+      {"id": "flowHeadApproved", "sourceRef": "headGateway", "targetRef": "paySmallTask", "conditionExpression": "${headApproved == true}"},
+      {"id": "flowHeadRejected", "sourceRef": "headGateway", "targetRef": "endRejected"},
+      {"id": "flowPaidLarge", "sourceRef": "payLargeTask", "targetRef": "endPaid"},
+      {"id": "flowPaidSmall", "sourceRef": "paySmallTask", "targetRef": "endPaid"}
+    ]
+  }
+}

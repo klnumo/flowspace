@@ -1,0 +1,122 @@
+{
+  "realm": "process-platform",
+  "enabled": true,
+  "displayName": "Process Platform (local development)",
+  "roles": {
+    "realm": [
+      {
+        "name": "process:write",
+        "description": "May publish processes and request AI drafts"
+      },
+      {
+        "name": "reviewers",
+        "description": "Candidate group: reviews and approves requests"
+      },
+      {
+        "name": "managers",
+        "description": "Candidate group: managers"
+      },
+      {
+        "name": "methodists",
+        "description": "Candidate group: methodists (study certificate approval)"
+      },
+      {
+        "name": "deans",
+        "description": "Candidate group: deans (study certificate approval)"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "process-platform-web",
+      "name": "Process Platform Web",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5173/*",
+        "http://127.0.0.1:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173##http://127.0.0.1:5173##http://localhost:5173/*##http://127.0.0.1:5173/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "tenant_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "tenant_id",
+            "claim.value": "demo",
+            "jsonType.label": "String",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ],
+      "defaultClientScopes": [
+        "basic",
+        "web-origins",
+        "acr",
+        "profile",
+        "email",
+        "roles"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "student",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "student@example.local",
+      "firstName": "Student",
+      "lastName": "Demo",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEMO_STUDENT_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "process:write",
+        "default-roles-process-platform",
+        "reviewers",
+        "managers",
+        "methodists",
+        "deans"
+      ]
+    },
+    {
+      "username": "viewer",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "viewer@example.local",
+      "firstName": "Viewer",
+      "lastName": "Demo",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEMO_VIEWER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-process-platform"
+      ]
+    }
+  ],
+  "sslRequired": "none"
+}

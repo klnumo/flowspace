@@ -1,0 +1,36 @@
+# Local secrets and environment-specific configuration
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Java / Maven
+**/target/
+*.class
+
+# Node / frontend build
+**/node_modules/
+**/dist/
+**/dist-ssr/
+*.local
+npm-debug.log*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# IDE and OS files
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+
+# Logs and office files
+*.log
+*.docx
+~$*

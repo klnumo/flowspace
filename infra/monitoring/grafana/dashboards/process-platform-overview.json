@@ -1,0 +1,115 @@
+{
+  "uid": "process-platform-overview",
+  "title": "Process Platform: обзор backend",
+  "tags": ["process-platform", "flowable", "jvm"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "editable": false,
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Backend доступен (up)",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "expr": "max(up{job=\"process-platform-backend\"})", "legendFormat": "up" } ],
+      "fieldConfig": { "defaults": { "mappings": [ { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } } ] }, "overrides": [] },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "background" }
+    },
+    {
+      "id": 2, "type": "stat", "title": "Активные экземпляры процессов",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "expr": "max(flowable_process_instances_active)", "legendFormat": "active" } ],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value" }
+    },
+    {
+      "id": 3, "type": "stat", "title": "Открытые пользовательские задачи",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "expr": "max(flowable_tasks_open)", "legendFormat": "tasks" } ],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value" }
+    },
+    {
+      "id": 4, "type": "stat", "title": "Завершённые экземпляры (history)",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "expr": "max(flowable_process_instances_finished)", "legendFormat": "finished" } ],
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value" }
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "HTTP-запросы в секунду по статусу",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "expr": "sum by (status) (rate(http_server_requests_seconds_count{job=\"process-platform-backend\"}[5m]))", "legendFormat": "{{status}}" } ],
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] }
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Доля ошибок 5xx",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "expr": "sum(rate(http_server_requests_seconds_count{job=\"process-platform-backend\",status=~\"5..\"}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{job=\"process-platform-backend\"}[5m])), 1e-9)", "legendFormat": "5xx ratio" } ],
+      "fieldConfig": { "defaults": { "unit": "percentunit" }, "overrides": [] }
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Латентность p95 по эндпоинтам",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "expr": "histogram_quantile(0.95, sum by (le, uri) (rate(http_server_requests_seconds_bucket{job=\"process-platform-backend\"}[5m])))", "legendFormat": "{{uri}}" } ],
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] }
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "JVM: heap (использовано / максимум)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "sum(jvm_memory_used_bytes{job=\"process-platform-backend\",area=\"heap\"})", "legendFormat": "used" },
+        { "refId": "B", "expr": "sum(jvm_memory_max_bytes{job=\"process-platform-backend\",area=\"heap\"})", "legendFormat": "max" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bytes" }, "overrides": [] }
+    },
+    {
+      "id": 9, "type": "timeseries", "title": "JVM: потоки и CPU процесса",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "sum(jvm_threads_live_threads{job=\"process-platform-backend\"})", "legendFormat": "live threads" },
+        { "refId": "B", "expr": "max(process_cpu_usage{job=\"process-platform-backend\"})", "legendFormat": "process CPU" }
+      ],
+      "fieldConfig": { "defaults": {}, "overrides": [
+        { "matcher": { "id": "byName", "options": "process CPU" }, "properties": [ { "id": "unit", "value": "percentunit" }, { "id": "custom.axisPlacement", "value": "right" } ] }
+      ] }
+    },
+    {
+      "id": 10, "type": "timeseries", "title": "JVM: время GC (пауза в секунду)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 28 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "expr": "sum by (action) (rate(jvm_gc_pause_seconds_sum{job=\"process-platform-backend\"}[5m]))", "legendFormat": "{{action}}" } ],
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] }
+    },
+    {
+      "id": 11, "type": "timeseries", "title": "Пул соединений с БД (Hikari)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 28 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "sum(hikaricp_connections_active{job=\"process-platform-backend\"})", "legendFormat": "active" },
+        { "refId": "B", "expr": "sum(hikaricp_connections_pending{job=\"process-platform-backend\"})", "legendFormat": "pending" },
+        { "refId": "C", "expr": "sum(hikaricp_connections_max{job=\"process-platform-backend\"})", "legendFormat": "max" }
+      ],
+      "fieldConfig": { "defaults": {}, "overrides": [] }
+    },
+    {
+      "id": 12, "type": "timeseries", "title": "Flowable: динамика процессов и задач",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 36 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "max(flowable_process_instances_active)", "legendFormat": "активные экземпляры" },
+        { "refId": "B", "expr": "max(flowable_tasks_open)", "legendFormat": "открытые задачи" },
+        { "refId": "C", "expr": "max(flowable_process_instances_finished)", "legendFormat": "завершённые экземпляры" },
+        { "refId": "D", "expr": "max(flowable_process_definitions)", "legendFormat": "версии процессов" }
+      ],
+      "fieldConfig": { "defaults": {}, "overrides": [] }
+    }
+  ]
+}

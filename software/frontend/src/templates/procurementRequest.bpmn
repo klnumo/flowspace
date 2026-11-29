@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:flowable="http://flowable.org/bpmn" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_procurementRequest" targetNamespace="urn:kaznu:process-templates:1.0">
+  <bpmn:process id="procurementRequest" name="Закупка" isExecutable="true">
+    <bpmn:startEvent id="start" name="Потребность в закупке" flowable:initiator="initiator" />
+    <bpmn:userTask id="request" name="Подготовить заявку на закупку" flowable:assignee="${initiator}" flowable:dueDate="P1D">
+    </bpmn:userTask>
+    <bpmn:userTask id="manager" name="Согласовать руководителем" flowable:candidateGroups="managers" flowable:dueDate="P2D">
+      <bpmn:documentation>FLOWSPACE_FORM_SCHEMA_V1:[{"id": "approved", "label": "Согласовано", "type": "boolean", "required": true}, {"id": "comment", "label": "Комментарий", "type": "string", "required": false, "maxLength": 1000}]</bpmn:documentation>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="gateway" name="Согласовано?" />
+    <bpmn:userTask id="budget" name="Проверить бюджет и поставщика" flowable:candidateGroups="reviewers" flowable:dueDate="P3D">
+    </bpmn:userTask>
+    <bpmn:userTask id="order" name="Оформить заказ у поставщика" flowable:candidateGroups="reviewers" flowable:dueDate="P5D">
+    </bpmn:userTask>
+    <bpmn:endEvent id="done" name="Заказ оформлен" />
+    <bpmn:endEvent id="rejected" name="Закупка отклонена" />
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="request" />
+    <bpmn:sequenceFlow id="f2" sourceRef="request" targetRef="manager" />
+    <bpmn:sequenceFlow id="f3" sourceRef="manager" targetRef="gateway" />
+    <bpmn:sequenceFlow id="f4" name="Да" sourceRef="gateway" targetRef="budget"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approved}</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f5" sourceRef="budget" targetRef="order" />
+    <bpmn:sequenceFlow id="f6" sourceRef="order" targetRef="done" />
+    <bpmn:sequenceFlow id="f7" name="Нет" sourceRef="gateway" targetRef="rejected"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!approved}</bpmn:conditionExpression></bpmn:sequenceFlow>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_procurementRequest">
+    <bpmndi:BPMNPlane id="BPMNPlane_procurementRequest" bpmnElement="procurementRequest">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start"><dc:Bounds x="102.0" y="202.0" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="request_di" bpmnElement="request"><dc:Bounds x="210" y="180" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manager_di" bpmnElement="manager"><dc:Bounds x="370" y="180" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gateway_di" bpmnElement="gateway"><dc:Bounds x="535.0" y="195.0" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="budget_di" bpmnElement="budget"><dc:Bounds x="650" y="180" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="order_di" bpmnElement="order"><dc:Bounds x="810" y="180" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="done_di" bpmnElement="done"><dc:Bounds x="992.0" y="202.0" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rejected_di" bpmnElement="rejected"><dc:Bounds x="542.0" y="352.0" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1">
+        <di:waypoint x="138" y="220" />
+        <di:waypoint x="210" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2">
+        <di:waypoint x="310" y="220" />
+        <di:waypoint x="370" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3">
+        <di:waypoint x="470" y="220" />
+        <di:waypoint x="535" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4">
+        <di:waypoint x="585" y="220" />
+        <di:waypoint x="650" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5">
+        <di:waypoint x="750" y="220" />
+        <di:waypoint x="810" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6">
+        <di:waypoint x="910" y="220" />
+        <di:waypoint x="992" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7">
+        <di:waypoint x="560" y="245" />
+        <di:waypoint x="560" y="352" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

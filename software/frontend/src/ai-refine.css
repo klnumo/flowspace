@@ -1,0 +1,49 @@
+/* Chat panel for AI refinement of the open diagram; tokens come from design.css. */
+.ai-refine {
+  display: flex; flex-direction: column; gap: 12px; margin: 16px; padding: 16px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.ai-refine-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.ai-refine-title { display: flex; align-items: center; gap: 12px; }
+.ai-refine-title h3 { margin: 0; color: var(--ink); font-size: 15px; }
+.ai-refine-title p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
+.ai-refine-icon {
+  display: grid; flex: none; width: 36px; height: 36px; place-items: center;
+  border-radius: 10px; background: var(--accent-soft); color: var(--blue-dark);
+}
+
+.ai-refine-log {
+  display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto; padding: 2px;
+}
+.ai-refine-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; }
+.ai-refine-empty button {
+  padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); color: var(--ink-2); font-size: 12.5px; cursor: pointer;
+}
+.ai-refine-empty button:hover { border-color: var(--blue); color: var(--blue-dark); }
+
+.ai-refine-message {
+  max-width: 85%; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere;
+}
+.ai-refine-message strong { display: block; margin-bottom: 2px; color: var(--muted); font-size: 11px; }
+.ai-refine-message p { margin: 0; white-space: pre-wrap; }
+.ai-refine-user { align-self: flex-end; border-color: transparent; background: var(--accent-soft); color: var(--ink); }
+.ai-refine-assistant { align-self: flex-start; background: var(--surface); }
+.ai-refine-error { align-self: flex-start; border-color: #f0c9c9; background: #fdf3f3; color: #8f2f2f; }
+.ai-refine-message details { margin-top: 8px; color: #7a5a16; font-size: 12.5px; }
+.ai-refine-message summary { cursor: pointer; font-weight: 600; }
+.ai-refine-message ul { margin: 6px 0 0; padding-left: 18px; }
+.ai-refine-pending { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; }
+
+.ai-refine-form { display: flex; align-items: flex-end; gap: 8px; }
+.ai-refine-form textarea {
+  flex: 1; min-width: 0; padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  color: var(--ink); font: inherit; font-size: 13px; resize: vertical;
+}
+.ai-refine-note { margin: 0; color: var(--muted); font-size: 12px; }
+
+@media (max-width: 640px) {
+  .ai-refine-form { flex-direction: column; align-items: stretch; }
+  .ai-refine-message { max-width: 100%; }
+}

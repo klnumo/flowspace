@@ -1,0 +1,15 @@
+backend:
+  image: flowspace/backend:latest
+  replicas: 2
+  port: 8080
+frontend:
+  image: flowspace/frontend:latest
+  replicas: 2
+  port: 8080
+postgres:
+  host: postgres
+  database: process_platform
+  username: process_platform
+secrets:
+  databasePassword: ""
+  aiApiKey: ""

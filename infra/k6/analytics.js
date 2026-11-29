@@ -1,0 +1,22 @@
+import http from 'k6/http'
+import { check, sleep } from 'k6'
+
+export const options = {
+  scenarios: {
+    analytics: {
+      executor: 'constant-vus',
+      vus: Number(__ENV.VUS || 10),
+      duration: __ENV.DURATION || '30s',
+    },
+  },
+  thresholds: {
+    http_req_failed: ['rate<0.01'],
+    http_req_duration: ['p(95)<500'],
+  },
+}
+
+export default function () {
+  const response = http.get(`${__ENV.BASE_URL || 'http://localhost:8080'}/actuator/health`)
+  check(response, { 'health endpoint is available': (result) => result.status === 200 })
+  sleep(1)
+}

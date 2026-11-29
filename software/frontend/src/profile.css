@@ -1,0 +1,38 @@
+.profile { position: relative; }
+.profile-trigger { display: flex; align-items: center; gap: 9px; padding: 4px 6px; border: 0; border-radius: var(--radius-sm); background: transparent; text-align: left; cursor: pointer; }
+.profile-trigger:hover, .profile-trigger[aria-expanded='true'] { background: #f1f3f6; }
+.profile-avatar { display: grid; flex: 0 0 auto; width: 32px; height: 32px; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--blue-dark); font-size: 12px; font-weight: 700; }
+.profile-avatar-large { width: 40px; height: 40px; font-size: 14px; }
+.profile-avatar-guest { background: #f1f3f6; color: var(--muted); }
+.profile-summary { display: flex; max-width: 230px; flex-direction: column; gap: 2px; }
+.profile-summary strong, .profile-summary small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-summary strong { color: var(--ink); font-size: 12px; font-weight: 700; }
+.profile-summary small { color: var(--muted); font-size: 11px; }
+.profile-chevron { color: var(--muted); }
+.profile-panel { position: absolute; z-index: 70; right: 0; top: calc(100% + 8px); width: min(320px, 90vw); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: 0 12px 32px rgb(16 24 40 / 14%); }
+.profile-panel header { display: flex; align-items: center; gap: 12px; padding: 14px; border-bottom: 1px solid var(--line); }
+.profile-panel header > div { display: flex; min-width: 0; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.profile-panel header strong { color: var(--ink); font-size: 14px; }
+.profile-panel header div span { color: var(--muted); font-size: 12px; }
+.profile-panel dl { margin: 0; padding: 8px 14px; }
+.profile-panel dl > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 10px; padding: 5px 0; font-size: 12.5px; }
+.profile-panel dt { color: var(--muted); }
+.profile-panel dd { margin: 0; color: var(--ink-2); overflow-wrap: anywhere; }
+.profile-note { margin: 0 14px 10px; padding: 8px 10px; border-radius: var(--radius-sm); background: #f8f9fb; color: var(--muted); font-size: 12px; }
+.profile-panel footer { padding: 10px 14px 14px; border-top: 1px solid var(--line); }
+
+@media (max-width: 960px) {
+  .profile-summary, .profile-chevron { display: none; }
+}
+
+@media (max-width: 690px) {
+  /* The top bar has to fit a phone screen: only the screen name stays in the breadcrumbs. */
+  .topbar-left { min-width: 0; gap: 8px; }
+  .topbar-actions { flex: 0 0 auto; }
+  .breadcrumbs { min-width: 0; }
+  .breadcrumbs span { display: none; }
+  .breadcrumbs strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .profile-trigger { padding: 0; }
+  /* The panel is anchored to the top bar, not to the avatar, so that it never leaves a narrow screen. */
+  .profile-panel { position: fixed; top: 61px; right: 10px; }
+}

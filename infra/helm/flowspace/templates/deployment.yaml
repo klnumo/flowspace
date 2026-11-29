@@ -1,0 +1,79 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: flowspace-secrets
+type: Opaque
+stringData:
+  DB_PASSWORD: {{ .Values.secrets.databasePassword | quote }}
+  AI_API_KEY: {{ .Values.secrets.aiApiKey | quote }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flowspace-backend
+spec:
+  replicas: {{ .Values.backend.replicas }}
+  selector:
+    matchLabels: { app: flowspace-backend }
+  template:
+    metadata:
+      labels: { app: flowspace-backend }
+    spec:
+      containers:
+        - name: backend
+          image: {{ .Values.backend.image }}
+          ports: [{ containerPort: 8080 }]
+          env:
+            - name: DB_URL
+              value: jdbc:postgresql://{{ .Values.postgres.host }}:5432/{{ .Values.postgres.database }}
+            - name: DB_USERNAME
+              value: {{ .Values.postgres.username | quote }}
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: flowspace-secrets, key: DB_PASSWORD } }
+            - name: AI_BASE_URL
+              value: https://openrouter.ai/api/v1
+            - name: AI_MODEL
+              value: openrouter/free
+            - name: AI_API_KEY
+              valueFrom: { secretKeyRef: { name: flowspace-secrets, key: AI_API_KEY } }
+          readinessProbe:
+            httpGet: { path: /actuator/health, port: 8080 }
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /actuator/health, port: 8080 }
+            initialDelaySeconds: 40
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flowspace-backend
+spec:
+  selector: { app: flowspace-backend }
+  ports: [{ port: 8080, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flowspace-frontend
+spec:
+  replicas: {{ .Values.frontend.replicas }}
+  selector:
+    matchLabels: { app: flowspace-frontend }
+  template:
+    metadata:
+      labels: { app: flowspace-frontend }
+    spec:
+      containers:
+        - name: frontend
+          image: {{ .Values.frontend.image }}
+          ports: [{ containerPort: 8080 }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flowspace-frontend
+spec:
+  selector: { app: flowspace-frontend }
+  ports: [{ port: 8080, targetPort: 8080 }]

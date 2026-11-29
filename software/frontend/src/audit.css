@@ -1,0 +1,18 @@
+/* Audit log screen; uses the tokens from design.css. */
+.audit-panel { padding: 16px 18px 0; overflow: hidden; }
+.audit-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.audit-filter { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.audit-filter select { min-width: 260px; padding: 8px 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 13px; }
+.audit-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; min-height: 220px; padding: 24px; color: var(--muted); font-size: 14px; text-align: center; }
+.audit-scroll { overflow-x: auto; }
+.audit-table td { height: auto; padding-top: 10px; padding-bottom: 10px; color: var(--ink-2); font-size: 13px; vertical-align: top; }
+.audit-table strong { color: var(--ink); font-weight: 600; }
+.audit-table code { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+.audit-table small { display: block; color: var(--muted); font-size: 12px; }
+.audit-action { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--blue-dark); font-size: 12px; font-weight: 600; }
+.audit-pagination { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.audit-pagination > div { display: flex; gap: 8px; }
+
+@media (max-width: 720px) {
+  .audit-filter, .audit-filter select { width: 100%; min-width: 0; }
+}

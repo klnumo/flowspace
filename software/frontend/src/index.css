@@ -1,0 +1,58 @@
+:root {
+  --font: Inter, 'Segoe UI', 'Helvetica Neue', Arial, system-ui, sans-serif;
+  font-family: var(--font);
+  color: #1c2738;
+  background: #f6f8fb;
+
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-weight: 400;
+
+  --ink: #1c2738;
+  --muted: #8290a3;
+  --line: #e8edf3;
+  --surface: #fff;
+  --canvas: #f6f8fb;
+  --blue: #4263eb;
+  --blue-dark: #2949c7;
+  --green: #2fa87a;
+  --shadow: 0 2px 8px rgb(22 44 79 / 4%), 0 12px 30px rgb(22 44 79 / 3%);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-width: 360px;
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  min-height: 100vh;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+::selection {
+  color: #1d3eaf;
+  background: #dce5ff;
+}

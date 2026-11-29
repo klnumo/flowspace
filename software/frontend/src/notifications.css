@@ -1,0 +1,13 @@
+.notifications { position: relative; }
+.notifications-button { position: relative; }
+.notifications-count { position: absolute; top: -2px; right: -2px; min-width: 16px; padding: 0 4px; border-radius: 999px; background: #c0392b; color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; }
+.notifications-panel { position: absolute; z-index: 70; right: 0; top: calc(100% + 8px); width: min(340px, 86vw); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: 0 12px 32px rgb(16 24 40 / 14%); }
+.notifications-panel header { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.notifications-panel ul { max-height: 360px; margin: 0; padding: 4px 0; overflow-y: auto; list-style: none; }
+.notifications-panel li button { display: flex; width: 100%; gap: 10px; align-items: flex-start; padding: 9px 14px; border: 0; background: transparent; color: var(--ink-2); text-align: left; cursor: pointer; }
+.notifications-panel li button:hover { background: #f6f7f9; }
+.notifications-panel li.unread button { background: var(--accent-soft); }
+.notifications-panel li strong { display: block; color: var(--ink); font-size: 13px; }
+.notifications-panel li small { display: block; color: var(--muted); font-size: 12px; }
+.notifications-overdue { color: #c0392b; }
+.notifications-empty { margin: 0; padding: 18px 14px; color: var(--muted); font-size: 13px; }

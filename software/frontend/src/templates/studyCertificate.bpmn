@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:flowable="http://flowable.org/bpmn" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_studyCertificate" targetNamespace="urn:kaznu:process-templates:1.0">
+  <bpmn:process id="studyCertificate" name="Справка об обучении" isExecutable="true">
+    <bpmn:startEvent id="start" name="Заявка студента" flowable:initiator="initiator" />
+    <bpmn:userTask id="prepare" name="Подать заявку на справку" flowable:assignee="${initiator}" flowable:dueDate="P1D">
+      <bpmn:documentation>FLOWSPACE_FORM_SCHEMA_V1:[{"id": "place", "label": "Место предъявления", "type": "string", "required": true, "maxLength": 200}]</bpmn:documentation>
+    </bpmn:userTask>
+    <bpmn:userTask id="methodist" name="Утвердить методистом" flowable:candidateGroups="methodists" flowable:dueDate="P1D">
+      <bpmn:documentation>FLOWSPACE_FORM_SCHEMA_V1:[{"id": "approved", "label": "Утверждено", "type": "boolean", "required": true}, {"id": "comment", "label": "Комментарий", "type": "string", "required": false, "maxLength": 1000}]</bpmn:documentation>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="gw1" name="Утверждено методистом?" />
+    <bpmn:userTask id="dean" name="Утвердить деканом" flowable:candidateGroups="deans" flowable:dueDate="P1D">
+      <bpmn:documentation>FLOWSPACE_FORM_SCHEMA_V1:[{"id": "deanApproved", "label": "Утверждено", "type": "boolean", "required": true}, {"id": "deanComment", "label": "Комментарий", "type": "string", "required": false, "maxLength": 1000}]</bpmn:documentation>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="gw2" name="Утверждено деканом?" />
+    <bpmn:endEvent id="done" name="Справка готова" />
+    <bpmn:endEvent id="rejected1" name="Отказано методистом" />
+    <bpmn:endEvent id="rejected2" name="Отказано деканом" />
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="prepare" />
+    <bpmn:sequenceFlow id="f2" sourceRef="prepare" targetRef="methodist" />
+    <bpmn:sequenceFlow id="f3" sourceRef="methodist" targetRef="gw1" />
+    <bpmn:sequenceFlow id="f4" name="Да" sourceRef="gw1" targetRef="dean"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approved}</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f5" name="Нет" sourceRef="gw1" targetRef="rejected1"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!approved}</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f6" sourceRef="dean" targetRef="gw2" />
+    <bpmn:sequenceFlow id="f7" name="Да" sourceRef="gw2" targetRef="done"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${deanApproved}</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f8" name="Нет" sourceRef="gw2" targetRef="rejected2"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!deanApproved}</bpmn:conditionExpression></bpmn:sequenceFlow>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_studyCertificate">
+    <bpmndi:BPMNPlane id="BPMNPlane_studyCertificate" bpmnElement="studyCertificate">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start"><dc:Bounds x="102.0" y="202.0" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="prepare_di" bpmnElement="prepare"><dc:Bounds x="190" y="180" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="methodist_di" bpmnElement="methodist"><dc:Bounds x="340" y="180" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gw1_di" bpmnElement="gw1"><dc:Bounds x="495.0" y="195.0" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="dean_di" bpmnElement="dean"><dc:Bounds x="600" y="180" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gw2_di" bpmnElement="gw2"><dc:Bounds x="755.0" y="195.0" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="done_di" bpmnElement="done"><dc:Bounds x="862.0" y="202.0" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rejected1_di" bpmnElement="rejected1"><dc:Bounds x="502.0" y="352.0" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rejected2_di" bpmnElement="rejected2"><dc:Bounds x="762.0" y="352.0" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><di:waypoint x="138" y="220" /><di:waypoint x="190" y="220" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><di:waypoint x="290" y="220" /><di:waypoint x="340" y="220" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3"><di:waypoint x="440" y="220" /><di:waypoint x="495" y="220" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4"><di:waypoint x="545" y="220" /><di:waypoint x="600" y="220" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5"><di:waypoint x="520" y="245" /><di:waypoint x="520" y="352" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6"><di:waypoint x="700" y="220" /><di:waypoint x="755" y="220" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7"><di:waypoint x="805" y="220" /><di:waypoint x="862" y="220" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f8_di" bpmnElement="f8"><di:waypoint x="780" y="245" /><di:waypoint x="780" y="352" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,15 @@
+# Запасной режим без входа через Keycloak (demo Basic Auth):
+#   docker compose -f docker-compose.yml -f docker-compose.local-auth.yml up -d --build
+# Keycloak по-прежнему запускается, но backend и UI его не используют.
+services:
+  backend:
+    environment:
+      LOCAL_AUTH_ENABLED: "true"
+      LOCAL_AUTH_PASSWORD: ${LOCAL_AUTH_PASSWORD:?Set LOCAL_AUTH_PASSWORD in .env}
+
+  frontend:
+    build:
+      args:
+        VITE_AUTH_MODE: demo
+        VITE_AUTH_USERNAME: ${LOCAL_AUTH_USERNAME:-student}
+        VITE_AUTH_PASSWORD: ${LOCAL_AUTH_PASSWORD:?Set LOCAL_AUTH_PASSWORD in .env}

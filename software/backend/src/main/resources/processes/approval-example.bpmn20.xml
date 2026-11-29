@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             targetNamespace="https://kaznu.example/process-platform">
+    <process id="approvalExample" name="Approval example" isExecutable="true">
+        <documentation>FLOWSPACE_FORM_SCHEMA_V1:[{"id":"requestDescription","label":"Request description","type":"string","required":true,"maxLength":500}]</documentation>
+        <startEvent id="start" name="Submitted"/>
+        <userTask id="reviewTask" name="Review request" flowable:assignee="reviewer"
+                  xmlns:flowable="http://flowable.org/bpmn">
+            <documentation>FLOWSPACE_FORM_SCHEMA_V1:[{"id":"reviewComment","label":"Review comment","type":"string","required":true,"maxLength":1000}]</documentation>
+        </userTask>
+        <endEvent id="end" name="Reviewed"/>
+        <sequenceFlow id="flowStartReview" sourceRef="start" targetRef="reviewTask"/>
+        <sequenceFlow id="flowReviewEnd" sourceRef="reviewTask" targetRef="end"/>
+    </process>
+</definitions>

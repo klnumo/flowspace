@@ -1,0 +1,34 @@
+{
+  "description": "Сотрудник подаёт заявление на отпуск: дата начала и количество дней. Руководитель согласует или отклоняет его. Согласованное заявление любой работник отдела кадров оформляет в течение двух дней.",
+  "dsl": {
+    "schemaVersion": "1.0",
+    "process": {"key": "leaveRequest", "name": "Заявление на отпуск", "version": 1},
+    "roles": [
+      {"id": "employeeRole", "name": "Сотрудник"},
+      {"id": "managerRole", "name": "Руководитель"},
+      {"id": "hrRole", "name": "Отдел кадров", "candidateGroup": "hr"}
+    ],
+    "fields": [
+      {"id": "startDate", "label": "Дата начала", "type": "date", "required": true},
+      {"id": "daysCount", "label": "Количество дней", "type": "integer", "required": true, "minimum": 1},
+      {"id": "approved", "label": "Согласовано", "type": "boolean", "required": true}
+    ],
+    "elements": [
+      {"id": "startEvent", "type": "startEvent", "name": "Начало"},
+      {"id": "submitTask", "type": "userTask", "name": "Подать заявление", "roleRef": "employeeRole", "formFieldRefs": ["startDate", "daysCount"]},
+      {"id": "reviewTask", "type": "userTask", "name": "Согласовать заявление", "roleRef": "managerRole", "formFieldRefs": ["startDate", "daysCount", "approved"]},
+      {"id": "decisionGateway", "type": "exclusiveGateway", "name": "Согласовано?", "defaultFlowRef": "flowRejected"},
+      {"id": "registerTask", "type": "userTask", "name": "Оформить отпуск", "roleRef": "hrRole", "formFieldRefs": ["startDate", "daysCount"], "dueIn": "P2D"},
+      {"id": "endApproved", "type": "endEvent", "name": "Отпуск оформлен"},
+      {"id": "endRejected", "type": "endEvent", "name": "Отклонено"}
+    ],
+    "flows": [
+      {"id": "flowStart", "sourceRef": "startEvent", "targetRef": "submitTask"},
+      {"id": "flowSubmitted", "sourceRef": "submitTask", "targetRef": "reviewTask"},
+      {"id": "flowReviewed", "sourceRef": "reviewTask", "targetRef": "decisionGateway"},
+      {"id": "flowApproved", "sourceRef": "decisionGateway", "targetRef": "registerTask", "conditionExpression": "${approved == true}"},
+      {"id": "flowRejected", "sourceRef": "decisionGateway", "targetRef": "endRejected"},
+      {"id": "flowRegistered", "sourceRef": "registerTask", "targetRef": "endApproved"}
+    ]
+  }
+}
