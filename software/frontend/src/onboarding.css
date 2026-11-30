@@ -1,0 +1,20 @@
+.onboarding { margin-bottom: 20px; }
+.onboarding-steps { list-style: none; margin: 0; padding: 0 20px 16px; display: grid; gap: 10px; }
+.onboarding-step { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.onboarding-step-done { background: var(--accent-soft); border-color: transparent; }
+.onboarding-number { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: var(--blue); color: #fff; }
+.onboarding-copy { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.onboarding-copy strong { color: var(--ink); font-size: 14px; }
+.onboarding-copy strong em { margin-left: 8px; font-style: normal; font-size: 12px; font-weight: 600; color: var(--blue-dark); }
+.onboarding-copy span { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.onboarding-restore { margin: 0 0 14px; display: inline-flex; align-items: center; gap: 6px; }
+.help-modal { max-width: 720px; max-height: 90vh; overflow-y: auto; }
+.help-modal .onboarding-steps { padding: 0; margin-top: 12px; }
+.help-subtitle { margin: 22px 0 8px; font-size: 15px; color: var(--ink); }
+.help-glossary { margin: 0; display: grid; gap: 8px; }
+.help-glossary dt { font-weight: 700; color: var(--ink); font-size: 13px; }
+.help-glossary dd { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+@media (max-width: 640px) {
+  .onboarding-step { flex-wrap: wrap; }
+  .onboarding-step .button { width: 100%; justify-content: center; }
+}

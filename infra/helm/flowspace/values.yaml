@@ -1,6 +1,19 @@
+# NOT production-ready on its own: no ingress/TLS, PostgreSQL or Keycloak, and the frontend image expects a
+# backend service named "backend". The supported production path is docker-compose.prod.yml (DEPLOY.md).
 backend:
-  image: flowspace/backend:latest
-  replicas: 2
+  # Set an immutable tag of an image built from software/backend.
+  image: ""
+  # The in-process schedulers have not been verified with several replicas.
+  replicas: 1
+  # "true" only for the first installation and Flowable upgrades, after a backup.
+  flowableSchemaUpdate: "false"
+  resources:
+    requests: { cpu: 250m, memory: 768Mi }
+    limits: { cpu: "2", memory: 1Gi }
+keycloak:
+  # Public https issuer, e.g. https://sso.example.com/realms/process-platform
+  issuerUri: ""
+  jwkSetUri: ""
   port: 8080
 frontend:
   image: flowspace/frontend:latest
@@ -10,6 +23,9 @@ postgres:
   host: postgres
   database: process_platform
   username: process_platform
+# Pass secrets at install time (--set-file or a protected values file); never commit them.
 secrets:
   databasePassword: ""
+  # At least 12 characters; Prometheus scrapes /actuator/prometheus as user "metrics".
+  metricsPassword: ""
   aiApiKey: ""

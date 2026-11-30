@@ -4,7 +4,8 @@ metadata:
   name: flowspace-secrets
 type: Opaque
 stringData:
-  DB_PASSWORD: {{ .Values.secrets.databasePassword | quote }}
+  DB_PASSWORD: {{ required "secrets.databasePassword is required" .Values.secrets.databasePassword | quote }}
+  METRICS_PASSWORD: {{ required "secrets.metricsPassword is required" .Values.secrets.metricsPassword | quote }}
   AI_API_KEY: {{ .Values.secrets.aiApiKey | quote }}
 ---
 apiVersion: apps/v1
@@ -19,11 +20,30 @@ spec:
     metadata:
       labels: { app: flowspace-backend }
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      terminationGracePeriodSeconds: 40
       containers:
         - name: backend
-          image: {{ .Values.backend.image }}
+          image: {{ required "backend.image is required" .Values.backend.image }}
           ports: [{ containerPort: 8080 }]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+          resources: {{- toYaml .Values.backend.resources | nindent 12 }}
           env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: prod
+            - name: FLOWABLE_SCHEMA_UPDATE
+              value: {{ .Values.backend.flowableSchemaUpdate | quote }}
+            - name: KEYCLOAK_ISSUER_URI
+              value: {{ required "keycloak.issuerUri is required" .Values.keycloak.issuerUri | quote }}
+            - name: KEYCLOAK_JWK_SET_URI
+              value: {{ .Values.keycloak.jwkSetUri | quote }}
+            - name: METRICS_PASSWORD
+              valueFrom: { secretKeyRef: { name: flowspace-secrets, key: METRICS_PASSWORD } }
             - name: DB_URL
               value: jdbc:postgresql://{{ .Values.postgres.host }}:5432/{{ .Values.postgres.database }}
             - name: DB_USERNAME
@@ -36,13 +56,15 @@ spec:
               value: openrouter/free
             - name: AI_API_KEY
               valueFrom: { secretKeyRef: { name: flowspace-secrets, key: AI_API_KEY } }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+            periodSeconds: 10
+            failureThreshold: 30
           readinessProbe:
-            httpGet: { path: /actuator/health, port: 8080 }
-            initialDelaySeconds: 20
+            httpGet: { path: /actuator/health/readiness, port: 8080 }
             periodSeconds: 10
           livenessProbe:
-            httpGet: { path: /actuator/health, port: 8080 }
-            initialDelaySeconds: 40
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
             periodSeconds: 20
 ---
 apiVersion: v1

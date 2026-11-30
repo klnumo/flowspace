@@ -3,7 +3,7 @@ import 'bpmn-js/dist/assets/diagram-js.css'
 import 'bpmn-js/dist/assets/bpmn-js.css'
 import 'bpmn-js/dist/assets/bpmn-font/css/bpmn.css'
 import { restrictedPaletteModule, translateModule } from './RestrictedPaletteProvider'
-import { flowableModdle, type TaskAssignment } from './flowableModdle'
+import { AUTO_STEP_EXPRESSION, SERVICE_STEP_ATTRIBUTES, flowableModdle, type ServiceStep, type TaskAssignment } from './flowableModdle'
 import { readFields, writeFields, type StoredField } from './formSchema'
 import { t, useLang } from './i18n'
 
@@ -33,6 +33,7 @@ export interface BpmnEditorHandle {
   importXml: (xml: string) => Promise<void>
   reset: () => Promise<void>
   updateSelectedTask: (props: Partial<Omit<TaskAssignment, 'id'>>) => void
+  updateSelectedStep: (props: Partial<Omit<ServiceStep, 'id'>>) => void
   /** `taskId === null` means the start form of the process. Returns null if the element is not available. */
   readFormFields: (taskId: string | null) => FormSnapshot | null
   /** Writes through the command stack (undoable). Returns the new snapshot, or null if nothing could be written. */
@@ -43,6 +44,7 @@ export interface BpmnEditorHandle {
 interface BpmnEditorProps {
   onMessage: (message: string) => void
   onSelectTask?: (task: TaskAssignment | null) => void
+  onSelectStep?: (step: ServiceStep | null) => void
 }
 
 function describeSelection(element: any): TaskAssignment | null {
@@ -55,7 +57,19 @@ function describeSelection(element: any): TaskAssignment | null {
     candidateGroups: bo.get('flowable:candidateGroups') ?? '',
     candidateUsers: bo.get('flowable:candidateUsers') ?? '',
     dueDate: bo.get('flowable:dueDate') ?? '',
+    escalateAfter: bo.get('flowable:escalateAfter') ?? '',
+    escalationGroup: bo.get('flowable:escalationGroup') ?? '',
+    escalationUser: bo.get('flowable:escalationUser') ?? '',
   }
+}
+
+function describeStep(element: any): ServiceStep | null {
+  if (!element || element.type !== 'bpmn:ServiceTask') return null
+  const bo = element.businessObject
+  const values = Object.fromEntries(
+    Object.entries(SERVICE_STEP_ATTRIBUTES).map(([field, attribute]) => [field, bo.get(attribute) ?? '']),
+  ) as Record<keyof typeof SERVICE_STEP_ATTRIBUTES, string>
+  return { id: element.id, name: bo.name ?? '', ...values }
 }
 
 // A user task, or the process the backend treats as main (the first participant's process in a collaboration).
@@ -140,16 +154,18 @@ function refreshTranslations(modeler: ModelerInstance) {
 }
 
 const BpmnEditor = forwardRef<BpmnEditorHandle, BpmnEditorProps>(function BpmnEditor(
-  { onMessage, onSelectTask },
+  { onMessage, onSelectTask, onSelectStep },
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement>(null)
   const modelerRef = useRef<ModelerInstance | null>(null)
   const onSelectTaskRef = useRef(onSelectTask)
+  const onSelectStepRef = useRef(onSelectStep)
   const changeListenersRef = useRef(new Set<(change: DiagramChange) => void>())
   useEffect(() => {
     onSelectTaskRef.current = onSelectTask
-  }, [onSelectTask])
+    onSelectStepRef.current = onSelectStep
+  }, [onSelectTask, onSelectStep])
   // A separate effect: the one creating the modeler must not depend on the language.
   const lang = useLang()
   useEffect(() => {
@@ -175,12 +191,34 @@ const BpmnEditor = forwardRef<BpmnEditorHandle, BpmnEditorProps>(function BpmnEd
       if (!element || element.type !== 'bpmn:UserTask') return
       const update: Record<string, string | undefined> = {}
       if (props.name !== undefined) update.name = props.name
-      for (const key of ['assignee', 'candidateGroups', 'candidateUsers', 'dueDate'] as const) {
+      for (const key of ['assignee', 'candidateGroups', 'candidateUsers', 'dueDate', 'escalateAfter', 'escalationGroup', 'escalationUser'] as const) {
         const value = props[key]
         if (value !== undefined) update[`flowable:${key}`] = value.trim() || undefined
       }
       modeler.get('modeling').updateProperties(element, update)
       onSelectTaskRef.current?.(describeSelection(element))
+    },
+    updateSelectedStep(props) {
+      const modeler = modelerRef.current
+      if (!modeler) return
+      const element = modeler.get('selection').get()[0]
+      if (!element || element.type !== 'bpmn:ServiceTask') return
+      const update: Record<string, string | undefined> = {}
+      if (props.name !== undefined) update.name = props.name
+      for (const [field, attribute] of Object.entries(SERVICE_STEP_ATTRIBUTES)) {
+        const value = props[field as keyof typeof SERVICE_STEP_ATTRIBUTES]
+        // Values are kept as typed (a title may end with a space while typing); an empty one is removed.
+        if (value !== undefined) update[attribute] = value || undefined
+      }
+      if (props.action !== undefined) {
+        update['flowable:delegateExpression'] = props.action ? AUTO_STEP_EXPRESSION : undefined
+        // Settings of another action would only confuse a reader of the XML.
+        for (const [field, attribute] of Object.entries(SERVICE_STEP_ATTRIBUTES)) {
+          if (field !== 'action') update[attribute] = undefined
+        }
+      }
+      modeler.get('modeling').updateProperties(element, update)
+      onSelectStepRef.current?.(describeStep(element))
     },
     readFormFields(taskId) {
       const modeler = modelerRef.current
@@ -249,12 +287,15 @@ const BpmnEditor = forwardRef<BpmnEditorHandle, BpmnEditorProps>(function BpmnEd
         modeler = new Modeler(options)
         modelerRef.current = modeler
         modeler.on('selection.changed', ({ newSelection }: { newSelection: any[] }) => {
-          onSelectTaskRef.current?.(newSelection.length === 1 ? describeSelection(newSelection[0]) : null)
+          const selected = newSelection.length === 1 ? newSelection[0] : null
+          onSelectTaskRef.current?.(describeSelection(selected))
+          onSelectStepRef.current?.(describeStep(selected))
         })
         const notifyChange = (change: DiagramChange) =>
           changeListenersRef.current.forEach((listener) => listener(change))
         modeler.on('import.done', () => {
           onSelectTaskRef.current?.(null)
+          onSelectStepRef.current?.(null)
           notifyChange('import')
         })
         modeler.on('commandStack.changed', () => notifyChange('change'))

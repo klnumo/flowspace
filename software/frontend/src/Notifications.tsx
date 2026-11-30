@@ -1,80 +1,61 @@
-import { useEffect, useRef, useState } from 'react'
-import { AlarmClock, Bell, Inbox } from 'lucide-react'
-import { api, type ProcessTask } from './api'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AlarmClock, Bell, FileText, Inbox, MessageSquare, Send, Settings2, TrendingUp, UserRoundCheck, Undo2 } from 'lucide-react'
+import { platformApi, type AppNotification, type NotificationPage, type NotificationType } from './platformApi'
+import { notificationLabels } from './notificationLabels'
 import { locale, t } from './i18n'
 import './notifications.css'
 
 const POLL_MS = 30_000
-const MAX_PAGES = 5
 
-interface Item {
-  key: string
-  kind: 'new' | 'overdue'
-  taskName: string
-  at: Date
-  read: boolean
+const icons: Record<NotificationType, typeof Inbox> = {
+  TASK_ASSIGNED: Inbox,
+  TASK_AVAILABLE: Inbox,
+  TASK_OVERDUE: AlarmClock,
+  TASK_ESCALATED: TrendingUp,
+  TASK_DELEGATED: UserRoundCheck,
+  TASK_RETURNED: Undo2,
+  COMMENT_ADDED: MessageSquare,
+  PROCESS_MESSAGE: Send,
+  DOCUMENT_READY: FileText,
 }
 
-async function loadTasks(token: string): Promise<ProcessTask[]> {
-  const tasks: ProcessTask[] = []
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const result = await api.listTasks(token, page, 100)
-    tasks.push(...result.items)
-    if (!result.hasNext) break
-  }
-  return tasks
+function when(value: string) {
+  const date = new Date(value)
+  const today = date.toDateString() === new Date().toDateString()
+  return date.toLocaleString(locale(), today
+    ? { hour: '2-digit', minute: '2-digit' }
+    : { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
 /**
- * In-app notifications about new and overdue tasks. The backend is polled; nothing is sent by e-mail.
- * Mount with key={token} so that another session starts with an empty list.
+ * In-app notifications kept by the backend (new, overdue, escalated and delegated tasks, comments, documents).
+ * The list is polled. Mount with key={token} so that another session starts with an empty list.
  */
-export default function Notifications({ token, onOpenTasks }: { token: string; onOpenTasks: () => void }) {
-  const [items, setItems] = useState<Item[]>([])
+export default function Notifications({ token, onOpenTasks, onOpenInstance, onOpenSettings }: {
+  token: string
+  onOpenTasks: () => void
+  onOpenInstance: (instanceId: string) => void
+  onOpenSettings: () => void
+}) {
+  const [page, setPage] = useState<NotificationPage>({ unreadCount: 0, items: [] })
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
+  const load = useCallback(() => {
     if (!token) return
-    let disposed = false
-    const progress = { first: true }
-    const seen = new Set<string>()
-    const overdueSeen = new Set<string>()
-
-    const poll = async () => {
-      let tasks: ProcessTask[]
-      try {
-        tasks = await loadTasks(token)
-      } catch {
-        return // the next poll retries; API errors are shown by the screens themselves
-      }
-      if (disposed) return
-      const fresh: Item[] = []
-      for (const task of tasks) {
-        // Tasks that already existed at sign-in are not "new".
-        if (!seen.has(task.id) && !progress.first) {
-          fresh.push({ key: `new-${task.id}`, kind: 'new', taskName: task.name, at: new Date(), read: false })
-        }
-        seen.add(task.id)
-        if (task.overdue && !overdueSeen.has(task.id)) {
-          overdueSeen.add(task.id)
-          fresh.push({ key: `overdue-${task.id}`, kind: 'overdue', taskName: task.name, at: new Date(), read: false })
-        }
-      }
-      progress.first = false
-      if (fresh.length) setItems((current) => [...fresh, ...current].slice(0, 50))
-    }
-
-    void poll()
-    const timer = window.setInterval(() => void poll(), POLL_MS)
-    const onFocus = () => void poll()
-    window.addEventListener('focus', onFocus)
-    return () => {
-      disposed = true
-      window.clearInterval(timer)
-      window.removeEventListener('focus', onFocus)
-    }
+    // A failed poll is retried by the next one; API errors are shown by the screens themselves.
+    void platformApi.notifications(token).then(setPage).catch(() => undefined)
   }, [token])
+
+  useEffect(() => {
+    load()
+    const timer = window.setInterval(load, POLL_MS)
+    window.addEventListener('focus', load)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', load)
+    }
+  }, [load])
 
   useEffect(() => {
     if (!open) return
@@ -92,41 +73,51 @@ export default function Notifications({ token, onOpenTasks }: { token: string; o
     }
   }, [open])
 
-  const unread = items.filter((item) => !item.read).length
+  const markRead = (ids?: number[]) => {
+    void platformApi.markNotificationsRead(token, ids).then(load).catch(() => undefined)
+  }
 
-  const toggle = () => {
-    // Opening shows what is unread; closing marks everything as read.
-    if (open) setItems((current) => current.map((item) => ({ ...item, read: true })))
-    setOpen(!open)
+  const choose = (item: AppNotification) => {
+    setOpen(false)
+    if (!item.read) markRead([item.id])
+    if (item.taskId && item.type !== 'COMMENT_ADDED') onOpenTasks()
+    else if (item.processInstanceId) onOpenInstance(item.processInstanceId)
   }
 
   if (!token) return null
 
   return (
     <div className="notifications" ref={rootRef}>
-      <button type="button" className="icon-button notifications-button" aria-label={t('Уведомления: {count}', { count: unread })} aria-expanded={open} onClick={toggle}>
+      <button type="button" className="icon-button notifications-button" aria-label={t('Уведомления: {count}', { count: page.unreadCount })} aria-expanded={open} onClick={() => { if (!open) load(); setOpen(!open) }}>
         <Bell size={18} />
-        {unread > 0 && <span className="notifications-count">{unread > 9 ? '9+' : unread}</span>}
+        {page.unreadCount > 0 && <span className="notifications-count">{page.unreadCount > 9 ? '9+' : page.unreadCount}</span>}
       </button>
       {open && (
         <div className="notifications-panel" role="dialog" aria-label={t('Уведомления')}>
           <header>
             <strong>{t('Уведомления')}</strong>
-            {items.length > 0 && <button type="button" className="text-button" onClick={() => setItems([])}>{t('Очистить')}</button>}
+            <span className="notifications-actions">
+              {page.unreadCount > 0 && <button type="button" className="text-button" onClick={() => markRead()}>{t('Прочитать все')}</button>}
+              <button type="button" className="icon-button" aria-label={t('Настройки уведомлений')} title={t('Настройки уведомлений')} onClick={() => { setOpen(false); onOpenSettings() }}><Settings2 size={15} /></button>
+            </span>
           </header>
-          {items.length === 0 ? <p className="notifications-empty">{t('Новых и просроченных задач нет.')}</p> : (
+          {page.items.length === 0 ? <p className="notifications-empty">{t('Уведомлений пока нет.')}</p> : (
             <ul>
-              {items.map((item) => (
-                <li key={item.key} className={item.read ? '' : 'unread'}>
-                  <button type="button" onClick={() => { setOpen(false); setItems((current) => current.map((entry) => ({ ...entry, read: true }))); onOpenTasks() }}>
-                    {item.kind === 'overdue' ? <AlarmClock size={16} className="notifications-overdue" /> : <Inbox size={16} />}
-                    <span>
-                      <strong>{item.kind === 'overdue' ? t('Задача просрочена') : t('Новая задача')}</strong>
-                      <small>{item.taskName} · {item.at.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}</small>
-                    </span>
-                  </button>
-                </li>
-              ))}
+              {page.items.map((item) => {
+                const Icon = icons[item.type] ?? Inbox
+                return (
+                  <li key={item.id} className={item.read ? '' : 'unread'}>
+                    <button type="button" onClick={() => choose(item)}>
+                      <Icon size={16} className={item.type === 'TASK_OVERDUE' || item.type === 'TASK_ESCALATED' ? 'notifications-overdue' : ''} />
+                      <span>
+                        <strong>{t(notificationLabels[item.type] ?? item.type)}</strong>
+                        <small>{item.subject} · {when(item.createdAt)}</small>
+                        {item.message && <small className="notifications-message">{item.message}</small>}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
           )}
         </div>

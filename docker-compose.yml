@@ -21,6 +21,8 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
       # Passwords of the demo realm users (substituted on realm import).
       KC_DEMO_STUDENT_PASSWORD: ${KC_DEMO_STUDENT_PASSWORD:?Set KC_DEMO_STUDENT_PASSWORD in .env}
+      KC_DEMO_METHODIST_PASSWORD: ${KC_DEMO_METHODIST_PASSWORD:?Set KC_DEMO_METHODIST_PASSWORD in .env}
+      KC_DEMO_DEAN_PASSWORD: ${KC_DEMO_DEAN_PASSWORD:?Set KC_DEMO_DEAN_PASSWORD in .env}
       KC_DEMO_VIEWER_PASSWORD: ${KC_DEMO_VIEWER_PASSWORD:?Set KC_DEMO_VIEWER_PASSWORD in .env}
       # Фиксированный публичный URL: issuer токена одинаков для браузера и backend.
       KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8081}
@@ -52,11 +54,22 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env (see .env.example)}
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:8081/realms/process-platform}
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/process-platform/protocol/openid-connect/certs
-      # Keycloak (JWT) — режим по умолчанию. Basic Auth — только запасной вариант: docker-compose.local-auth.yaml
+      # Keycloak (JWT) — режим по умолчанию. Basic Auth — только запасной вариант: docker-compose.local-auth.yml
       LOCAL_AUTH_ENABLED: ${LOCAL_AUTH_ENABLED:-false}
       LOCAL_AUTH_USERNAME: ${LOCAL_AUTH_USERNAME:-student}
       LOCAL_AUTH_PASSWORD: ${LOCAL_AUTH_PASSWORD:-}
       LOCAL_AUTH_TENANT: ${LOCAL_AUTH_TENANT:-demo}
+      # Письма уведомлений по умолчанию уходят в тестовый ящик Mailpit (http://localhost:8025).
+      # Настоящий SMTP задаётся в корневом .env (SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, SMTP_STARTTLS).
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@flowspace.local}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:5173}
+      DEFAULT_PLAN: ${DEFAULT_PLAN:-FREE}
+      ESCALATION_INTERVAL: ${ESCALATION_INTERVAL:-PT1M}
     depends_on:
       postgres:
         condition: service_healthy
@@ -80,9 +93,15 @@ services:
     ports:
       - "5173:8080"
 
+  # Тестовый почтовый сервер: принимает письма уведомлений и никуда их не отправляет.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
   # Мониторинг: Prometheus скрейпит backend:8080/actuator/prometheus внутри docker-сети.
-  # ВНИМАНИЕ: /actuator/prometheus открыт без авторизации. Порт backend 8080 опубликован на хост (прототип),
-  # поэтому эндпоинт доступен и с хоста. В проде закрыть его на уровне сети или отдельным management-портом.
+  # ВНИМАНИЕ: в этом файле разработки /actuator/prometheus открыт без авторизации (METRICS_PASSWORD не задан),
+  # а порт backend 8080 опубликован на хост. Для сервера используйте docker-compose.prod.yml (см. DEPLOY.md).
   prometheus:
     build: ./infra/monitoring/prometheus
     command:

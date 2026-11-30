@@ -23,8 +23,7 @@
 /* bpmn-js sets colors inline, hence !important. */
 .instance-diagram .djs-element.instance-done .djs-visual > :nth-child(1) { fill: var(--instance-done-soft) !important; stroke: var(--instance-done) !important; }
 .instance-diagram .djs-element.instance-flow-done .djs-visual > path { stroke: var(--instance-done) !important; stroke-width: 3px !important; }
-.instance-diagram .djs-element.instance-active .djs-visual > :nth-child(1) { fill: var(--accent-soft) !important; stroke: var(--blue) !important; stroke-width: 4px !important; animation: instance-pulse 1.8s ease-in-out infinite; }
-@keyframes instance-pulse { 50% { filter: drop-shadow(0 0 6px rgb(59 79 216 / 60%)); } }
+.instance-diagram .djs-element.instance-active .djs-visual > :nth-child(1) { fill: var(--accent-soft) !important; stroke: var(--blue) !important; stroke-width: 3px !important; }
 
 .instance-diagram-legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 11px 18px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 12.5px; list-style: none; }
 .instance-diagram-legend li { display: inline-flex; align-items: center; gap: 7px; }
@@ -37,6 +36,5 @@
   .instance-diagram-stage { height: 320px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .instance-diagram .djs-element.instance-active .djs-visual > :nth-child(1),
   .instance-diagram-spinner { animation: none; }
 }

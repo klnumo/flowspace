@@ -11,3 +11,10 @@
 .notifications-panel li small { display: block; color: var(--muted); font-size: 12px; }
 .notifications-overdue { color: #c0392b; }
 .notifications-empty { margin: 0; padding: 18px 14px; color: var(--muted); font-size: 13px; }
+.notifications-actions { display: flex; align-items: center; gap: 6px; }
+.notifications-panel li span { min-width: 0; overflow-wrap: anywhere; }
+.notifications-panel li small.notifications-message { color: var(--ink-2); }
+@media (max-width: 690px) {
+  /* Anchored to the top bar so that the panel never leaves a narrow screen. */
+  .notifications-panel { position: fixed; top: 61px; right: 10px; }
+}

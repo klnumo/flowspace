@@ -23,6 +23,10 @@
       {
         "name": "deans",
         "description": "Candidate group: deans (study certificate approval)"
+      },
+      {
+        "name": "tenant:admin",
+        "description": "May change the tariff plan of the organisation"
       }
     ]
   },
@@ -96,6 +100,47 @@
         "reviewers",
         "managers",
         "methodists",
+        "deans",
+        "tenant:admin"
+      ]
+    },
+    {
+      "username": "methodist",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "methodist@example.local",
+      "firstName": "Methodist",
+      "lastName": "Demo",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEMO_METHODIST_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "process:write",
+        "default-roles-process-platform",
+        "methodists"
+      ]
+    },
+    {
+      "username": "dean",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "dean@example.local",
+      "firstName": "Dean",
+      "lastName": "Demo",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${KC_DEMO_DEAN_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "process:write",
+        "default-roles-process-platform",
         "deans"
       ]
     },

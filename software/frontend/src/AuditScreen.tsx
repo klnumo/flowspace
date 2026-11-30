@@ -15,6 +15,10 @@ const actionLabels: Record<string, string> = {
   TASK_COMPLETED: 'Выполнил задачу',
   AI_DRAFT_GENERATED: 'Создал AI-черновик',
   AI_DRAFT_REFINED: 'Доработал схему с AI',
+  TASK_DELEGATED: 'Делегировал задачу',
+  TASK_RETURNED: 'Вернул делегированную задачу',
+  TASK_ESCALATED: 'Эскалация задачи',
+  PLAN_CHANGED: 'Сменил тариф',
 }
 
 const targetLabels: Record<string, string> = {
@@ -22,6 +26,7 @@ const targetLabels: Record<string, string> = {
   PROCESS_INSTANCE: 'Экземпляр',
   TASK: 'Задача',
   AI_DRAFT: 'AI-черновик',
+  TENANT: 'Организация',
 }
 
 const detailLabels: Record<string, string> = {
@@ -29,6 +34,7 @@ const detailLabels: Record<string, string> = {
   processKey: 'Процесс',
   taskKey: 'Шаг',
   processInstanceId: 'Экземпляр',
+  plan: 'Тариф',
 }
 
 function describe(details: string) {

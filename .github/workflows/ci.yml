@@ -58,6 +58,9 @@ jobs:
           cp .env.example .env
           docker compose config --quiet
           docker compose -f docker-compose.yml -f docker-compose.local-auth.yml config --quiet
+          docker compose -f docker-compose.prod.yml --env-file .env.prod.example --profile monitoring config --quiet
+      - name: Check shell scripts
+        run: for script in infra/prod/preflight.sh infra/prod/postgres/init-databases.sh infra/backup/*.sh; do bash -n "$script"; done
       - name: Build images
         run: |
           docker build -t flowspace/backend:ci software/backend

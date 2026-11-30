@@ -19,7 +19,7 @@
 .profile-panel dt { color: var(--muted); }
 .profile-panel dd { margin: 0; color: var(--ink-2); overflow-wrap: anywhere; }
 .profile-note { margin: 0 14px 10px; padding: 8px 10px; border-radius: var(--radius-sm); background: #f8f9fb; color: var(--muted); font-size: 12px; }
-.profile-panel footer { padding: 10px 14px 14px; border-top: 1px solid var(--line); }
+.profile-panel footer { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px 14px; border-top: 1px solid var(--line); }
 
 @media (max-width: 960px) {
   .profile-summary, .profile-chevron { display: none; }

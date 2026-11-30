@@ -1,0 +1,134 @@
+# Rendered at container start: only ${PUBLIC_HOST} and ${PUBLIC_URL} are substituted (NGINX_ENVSUBST_FILTER).
+
+# Docker DNS. Upstreams are resolved per request, so recreated containers are picked up without a reload.
+resolver 127.0.0.11 valid=10s ipv6=off;
+server_names_hash_bucket_size 128;
+
+# Plain HTTP: health check, ACME http-01 challenge, redirect to HTTPS.
+server {
+    listen 8080 default_server;
+    server_name _;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/acme;
+        default_type text/plain;
+    }
+
+    location / {
+        return 301 ${PUBLIC_URL}$request_uri;
+    }
+}
+
+# Requests for any other host name get no TLS session.
+server {
+    listen 8443 ssl default_server;
+    server_name _;
+    ssl_reject_handshake on;
+}
+
+server {
+    listen 8443 ssl;
+    http2 on;
+    server_name ${PUBLIC_HOST};
+
+    ssl_certificate /etc/nginx/certs/fullchain.pem;
+    ssl_certificate_key /etc/nginx/certs/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Request body limit (BPMN XML up to 2 MB, task attachments up to 5 MB).
+    client_max_body_size 8m;
+
+    # The proxy is the first hop: client-supplied forwarding headers are overwritten or removed.
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host $http_host;
+    proxy_set_header X-Forwarded-Port "";
+    proxy_set_header X-Forwarded-Prefix "";
+    proxy_set_header Forwarded "";
+    proxy_connect_timeout 5s;
+    proxy_send_timeout 60s;
+    proxy_read_timeout 60s;
+
+    # Path parameters ("..;/") are interpreted differently by Java servers; the application does not use them.
+    if ($request_uri ~* "^[^?]*(;|%3b)") {
+        return 400;
+    }
+
+    # Actuator (health details, Prometheus metrics) is reachable only inside the Docker network.
+    location /actuator {
+        return 404;
+    }
+
+    location /api/ {
+        set $backend http://backend:8080;
+        include /etc/nginx/snippets/api-headers.conf;
+        proxy_pass $backend;
+    }
+
+    # AI generation may use the whole AI_TIME_BUDGET (240 s by default).
+    location /api/v1/ai/ {
+        set $backend http://backend:8080;
+        include /etc/nginx/snippets/api-headers.conf;
+        proxy_read_timeout 300s;
+        proxy_pass $backend;
+    }
+
+    # Keycloak: only what browsers need. The admin console and admin API are not published here.
+    location /realms/ {
+        set $keycloak http://keycloak:8080;
+        include /etc/nginx/snippets/keycloak-proxy.conf;
+        proxy_pass $keycloak;
+    }
+
+    location /resources/ {
+        set $keycloak http://keycloak:8080;
+        include /etc/nginx/snippets/keycloak-proxy.conf;
+        proxy_pass $keycloak;
+    }
+
+    location /admin {
+        return 404;
+    }
+
+    # Files with a content hash in the name never change.
+    location /assets/ {
+        try_files $uri =404;
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    # The shell and the service worker must be revalidated, otherwise a new release is not picked up.
+    location = /index.html {
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+    }
+
+    location = /sw.js {
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+    }
+
+    location / {
+        try_files $uri /index.html;
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+    }
+}

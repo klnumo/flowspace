@@ -8,6 +8,10 @@ public record TaskResponse(
         String name,
         String processInstanceId,
         String assignee,
+        /** Who delegated the task; it can be returned to this user. */
+        String owner,
+        String ownerName,
+        boolean escalated,
         Instant createdAt,
         Instant dueDate,
         boolean overdue,

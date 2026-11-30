@@ -1,0 +1,31 @@
+.collab { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.collab-section { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px 12px; }
+.collab-section summary { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--ink); font-size: 13px; font-weight: 700; }
+.collab-section summary em { color: var(--muted); font-style: normal; font-weight: 600; }
+.collab-section[open] summary { margin-bottom: 8px; }
+.collab-empty { margin: 6px 0; color: var(--muted); font-size: 12.5px; }
+.collab-comments, .collab-files { margin: 0; padding: 0; list-style: none; }
+.collab-comments { max-height: 220px; overflow-y: auto; }
+.collab-comments li { padding: 7px 0; border-bottom: 1px dashed var(--line); }
+.collab-comments header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 12.5px; }
+.collab-comments small, .collab-files small, .collab-hint { color: var(--muted); font-size: 11.5px; }
+.collab-comments p { margin: 4px 0 0; color: var(--ink-2); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.collab-files li { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px dashed var(--line); }
+.collab-files li > svg { flex: 0 0 auto; color: var(--blue); }
+.collab-files span { display: flex; flex: 1; min-width: 0; flex-direction: column; font-size: 13px; overflow-wrap: anywhere; }
+.collab-compose { display: flex; align-items: flex-end; gap: 8px; margin-top: 8px; }
+.collab-compose textarea { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: #fff; color: var(--ink); font: inherit; font-size: 13px; resize: vertical; }
+.collab-upload { position: relative; margin-top: 8px; cursor: pointer; }
+.collab-upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.collab-upload:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.collab-upload-busy { opacity: .6; }
+.collab-hint { display: block; margin-top: 6px; }
+.collab-delegate { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.collab-delegate .field { width: 100%; margin: 0; }
+.collab-delegate select { width: 100%; }
+.collab-delegated { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; border-radius: var(--radius-sm); background: var(--accent-soft-warm); font-size: 13px; }
+.collab-delegated span { display: flex; align-items: center; gap: 7px; }
+.instance-files { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; padding: 0 22px 22px; }
+.instance-files h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; }
+.instance-files .connect-error { grid-column: 1 / -1; }
+.task-escalated { color: #a33125; font-weight: 700; }

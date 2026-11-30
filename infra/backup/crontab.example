@@ -1,0 +1,2 @@
+# Alternative to the systemd timer ("crontab -e" of a user who may run docker). Replace /opt/flowspace.
+30 2 * * * bash /opt/flowspace/infra/backup/backup.sh >>/opt/flowspace/backups/backup.log 2>&1

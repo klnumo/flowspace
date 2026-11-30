@@ -1,0 +1,13 @@
+# systemd unit for the nightly backup. Replace /opt/flowspace with the repository directory, then:
+#   sudo cp infra/backup/flowspace-backup.{service,timer} /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now flowspace-backup.timer
+[Unit]
+Description=Flowspace database backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/flowspace
+Environment=ENV_FILE=/opt/flowspace/.env.prod
+ExecStart=/usr/bin/env bash /opt/flowspace/infra/backup/backup.sh

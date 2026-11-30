@@ -11,6 +11,10 @@ import {
   CircleHelp,
   AlarmClock,
   Clock3,
+  CreditCard,
+  TrendingUp,
+  UserRoundCheck,
+  UserRound,
   Download,
   History,
   Hand,
@@ -37,6 +41,9 @@ import BpmnEditor, { type BpmnEditorHandle } from './BpmnEditor'
 import Notifications from './Notifications'
 import InstanceDiagram from './InstanceDiagram'
 import AuditScreen from './AuditScreen'
+import { HelpDialog, Onboarding } from './Onboarding'
+import VariablesEditor from './VariablesEditor'
+import { collectRowVariables, inferTaskVariables, rowFromSuggestion, type VariableRow } from './variableRows'
 import AiRefinePanel from './AiRefinePanel'
 import AnalyticsDashboard from './AnalyticsDashboard'
 import FormBuilder from './FormBuilder'
@@ -44,16 +51,22 @@ import TemplatesDialog from './TemplatesDialog'
 import { importBpmnXml } from './bpmnImportApi'
 import type { BpmnTemplate } from './templates'
 import { downloadPdf, downloadPng, downloadSvg } from './exportDiagram'
-import { isValidDueDate, type TaskAssignment } from './flowableModdle'
+import { isValidDelay, isValidDueDate, type ServiceStep, type TaskAssignment } from './flowableModdle'
+import AutoStepPanel from './AutoStepPanel'
+import InstanceFiles from './InstanceFiles'
+import PlansPage from './PlansPage'
+import ProfilePage from './ProfilePage'
+import TaskCollaboration from './TaskCollaboration'
+import { platformApi } from './platformApi'
 import { api, type ProcessDraft, type ProcessVersion, type FormField, type ProcessDefinition, type ProcessInstance, type ProcessTask, type TaskPage } from './api'
 import { createOidcManager } from './oidc'
-import { locale, t } from './i18n'
+import { locale, t, useLang } from './i18n'
 import LanguageSwitcher from './LanguageSwitcher'
 import ProfileMenu from './ProfileMenu'
 import { readUserProfile, type AuthSource } from './userProfile'
 import './App.css'
 
-type Screen = 'overview' | 'processes' | 'modeler' | 'tasks' | 'instances' | 'analytics' | 'audit'
+type Screen = 'overview' | 'processes' | 'modeler' | 'tasks' | 'instances' | 'analytics' | 'audit' | 'profile' | 'plans'
 type FormValue = string | number | boolean
 
 // Labels and titles are Russian translation keys; they are passed to t() during rendering.
@@ -65,6 +78,8 @@ const navigation: Array<{ id: Screen; label: string; icon: typeof LayoutDashboar
   { id: 'instances', label: 'Экземпляры', icon: Activity },
   { id: 'analytics', label: 'Аналитика', icon: Clock3 },
   { id: 'audit', label: 'Журнал действий', icon: History },
+  { id: 'profile', label: 'Мой профиль', icon: UserRound },
+  { id: 'plans', label: 'Тариф', icon: CreditCard },
 ]
 
 const screenTitles: Record<Screen, { title: string; description: string }> = {
@@ -75,17 +90,8 @@ const screenTitles: Record<Screen, { title: string; description: string }> = {
   instances: { title: 'Экземпляры', description: 'Проверка состояния процесса по идентификатору' },
   analytics: { title: 'Аналитика', description: 'Экземпляры, сроки и узкие места процессов' },
   audit: { title: 'Журнал действий', description: 'Кто публиковал, запускал и выполнял задачи' },
-}
-
-function parseVariables(value: string): Record<string, unknown> {
-  const parsed: unknown = JSON.parse(value)
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error(t('Переменные должны быть JSON-объектом, например {example}.', { example: t('{"comment":"Согласовано"}') }))
-  }
-  if (Object.keys(parsed).length > 100) {
-    throw new Error(t('Можно передать не более 100 переменных.'))
-  }
-  return parsed as Record<string, unknown>
+  profile: { title: 'Мой профиль', description: 'Мои данные, задачи, процессы и уведомления' },
+  plans: { title: 'Тариф организации', description: 'Лимиты и использование вашей организации' },
 }
 
 function collectFormVariables(fields: FormField[], values: Record<string, FormValue>): Record<string, unknown> {
@@ -173,10 +179,12 @@ function App() {
   const [search, setSearch] = useState('')
   const [selectedDefinition, setSelectedDefinition] = useState<ProcessDefinition | null>(null)
   const [startBusinessKey, setStartBusinessKey] = useState('')
-  const [startVariables, setStartVariables] = useState('{\n  \n}')
+  const [startRows, setStartRows] = useState<VariableRow[]>([])
   const [startFormValues, setStartFormValues] = useState<Record<string, FormValue>>({})
   const [selectedTask, setSelectedTask] = useState<ProcessTask | null>(null)
-  const [taskVariables, setTaskVariables] = useState('{\n  \n}')
+  const [taskRows, setTaskRows] = useState<VariableRow[]>([])
+  const [taskRowsLoading, setTaskRowsLoading] = useState(false)
+  const taskRequestRef = useRef('')
   const [taskFormValues, setTaskFormValues] = useState<Record<string, FormValue>>({})
   const [instanceId, setInstanceId] = useState('')
   const [instance, setInstance] = useState<ProcessInstance | null>(null)
@@ -188,20 +196,32 @@ function App() {
   const [dslPreview, setDslPreview] = useState('')
   const [editorMessage, setEditorMessage] = useState('')
   const [selectedNode, setSelectedNode] = useState<TaskAssignment | null>(null)
+  const [selectedStep, setSelectedStep] = useState<ServiceStep | null>(null)
   const [versionKey, setVersionKey] = useState('')
   const [versions, setVersions] = useState<ProcessVersion[]>([])
   const [versionsBusy, setVersionsBusy] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [showHelp, setShowHelp] = useState(false)
+  const [publishedInfo, setPublishedInfo] = useState('')
   const editorRef = useRef<BpmnEditorHandle>(null)
   const uploadRef = useRef<HTMLInputElement>(null)
   const oidcCallbackHandled = useRef(false)
   const oidcManager = useMemo(() => createOidcManager(), [])
   const authMode = import.meta.env.VITE_AUTH_MODE ?? 'oidc'
   const basicAuthEnabled = authMode === 'basic' || authMode === 'demo'
-  const demoToken = `Basic ${btoa(`${import.meta.env.VITE_AUTH_USERNAME ?? 'student'}:${import.meta.env.VITE_AUTH_PASSWORD ?? ''}`)}`
+  // Resolved at build time: a build without demo mode contains no demo credentials at all.
+  const demoToken = import.meta.env.VITE_AUTH_MODE === 'demo'
+    ? `Basic ${btoa(`${import.meta.env.VITE_AUTH_USERNAME ?? 'student'}:${import.meta.env.VITE_AUTH_PASSWORD ?? ''}`)}`
+    : ''
 
   const authSource: AuthSource = authMode === 'demo' ? 'demo' : basicAuthEnabled ? 'basic' : manualToken ? 'manual-token' : 'oidc'
   const profile = useMemo(() => token ? readUserProfile(token, authSource) : null, [token, authSource])
+
+  // E-mails are written in the interface language last used by the person.
+  const lang = useLang()
+  useEffect(() => {
+    if (token) void platformApi.savePreferences(token, { language: lang }).catch(() => undefined)
+  }, [token, lang])
 
   const overdueCount = taskPage?.overdueTotal ?? 0
   const notifyEditor = useCallback((message: string) => setEditorMessage(message), [])
@@ -296,6 +316,7 @@ function App() {
   }
 
   const disconnect = () => {
+    if (token && !window.confirm(t('Отключиться от API? Несохранённая схема в редакторе останется, но придётся войти заново.'))) return
     if (oidcManager) {
       void oidcManager.getUser()
         .then((user) => user ? oidcManager.signoutRedirect() : oidcManager.removeUser())
@@ -314,6 +335,7 @@ function App() {
 
   const openDefinition = (definition: ProcessDefinition) => {
     setStartFormValues({})
+    setStartRows([])
     setSelectedDefinition(definition)
   }
 
@@ -325,7 +347,18 @@ function App() {
       return
     }
     setTaskFormValues({})
+    setTaskRows([])
     setSelectedTask(task)
+    taskRequestRef.current = task.id
+    if (!task.formFields.length && token) {
+      // No form schema: infer the variables the next gateway needs instead of asking for JSON.
+      setTaskRowsLoading(true)
+      void inferTaskVariables(token, task).then((suggested) => {
+        if (taskRequestRef.current !== task.id) return
+        setTaskRows((current) => (current.length ? current : suggested.map(rowFromSuggestion)))
+        setTaskRowsLoading(false)
+      })
+    }
   }
 
   const reload = async () => {
@@ -357,16 +390,23 @@ function App() {
       if (badDueDate !== undefined) {
         throw new Error(t('Неверный срок (SLA) «{value}». Используйте PT8H, P2D или дату 2026-12-31T18:00:00.', { value: badDueDate }))
       }
+      const badDelay = Array.from(bpmnXml.matchAll(/\bflowable:escalateAfter="([^"]*)"/g), (match) => match[1])
+        .find((value) => !isValidDelay(value))
+      if (badDelay !== undefined) {
+        throw new Error(t('Неверный формат. Примеры: PT1H, P1D'))
+      }
       const xmlProcessId = /<(?:\w+:)?process\s[^>]*\bid="([^"]+)"/.exec(bpmnXml)?.[1]
       const processKey = xmlProcessId ?? deployKey.trim()
       if (xmlProcessId && xmlProcessId !== deployKey.trim()) setDeployKey(xmlProcessId)
+      if (definitions.some((item) => item.key === processKey) && !window.confirm(t('Процесс «{key}» уже опубликован. Будет создана новая версия; запущенные ранее процессы продолжат работу по старой. Продолжить?', { key: processKey }))) return
       const definition = await api.deployDefinition(token, {
         processKey,
         name: deployName.trim(),
         bpmnXml,
       })
       await refreshData(token)
-      setNotice(t('Процесс «{name}» опубликован, версия {version}.', { name: definition.name, version: definition.version }))
+      setPublishedInfo(t('Опубликовано: «{name}», версия {version}', { name: definition.name, version: definition.version }))
+      setNotice(t('Процесс «{name}» опубликован, версия {version}. Теперь его можно запустить в разделе «Процессы».', { name: definition.name, version: definition.version }))
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t('Не удалось опубликовать диаграмму.'))
     } finally {
@@ -426,11 +466,11 @@ function App() {
         businessKey: startBusinessKey.trim() || undefined,
         variables: selectedDefinition.startFormFields.length
           ? collectFormVariables(selectedDefinition.startFormFields, startFormValues)
-          : parseVariables(startVariables),
+          : collectRowVariables(startRows),
       })
       setSelectedDefinition(null)
       setStartBusinessKey('')
-      setStartVariables('{\n  \n}')
+      setStartRows([])
       setStartFormValues({})
       setInstance(started)
       setInstanceId(started.id)
@@ -452,8 +492,10 @@ function App() {
     try {
       await api.completeTask(token, selectedTask.id, selectedTask.formFields.length
         ? collectFormVariables(selectedTask.formFields, taskFormValues)
-        : parseVariables(taskVariables))
+        : collectRowVariables(taskRows))
       setSelectedTask(null)
+      taskRequestRef.current = ''
+      setTaskRowsLoading(false)
       await refreshData(token)
       setNotice(t('Задача выполнена.'))
     } catch (reason) {
@@ -539,6 +581,32 @@ function App() {
     }
   }
 
+  /** Shows an instance on its screen, for example from a notification or the profile. */
+  const openInstance = async (id: string) => {
+    if (!token) return
+    goTo('instances')
+    setInstanceId(id)
+    setInstance(null)
+    try {
+      setInstance(await api.getInstance(token, id))
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : t('Не удалось найти экземпляр.'))
+    }
+  }
+
+  const reassigned = async (message: string) => {
+    setSelectedTask(null)
+    taskRequestRef.current = ''
+    setTaskRowsLoading(false)
+    if (!token) return
+    try {
+      await refreshData(token)
+      setNotice(message)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : t('Не удалось обновить данные.'))
+    }
+  }
+
   const [showTemplates, setShowTemplates] = useState(false)
   const [importWarnings, setImportWarnings] = useState<string[]>([])
 
@@ -621,7 +689,7 @@ function App() {
             <div><strong>{token ? t('API подключён') : t('Нет подключения')}</strong><span>{token ? t('Данные доступны') : t('Нужен access token')}</span></div>
             <button className="icon-button" title={t('Настройки подключения')} onClick={() => setShowConnect(true)}><Settings2 size={16} /></button>
           </div>
-          <button className="nav-item support-item" onClick={() => setNotice(t('Уточните адрес API и параметры Keycloak у администратора проекта.'))}><CircleHelp size={18} /><span>{t('Помощь')}</span></button>
+          <button className="nav-item support-item" onClick={() => setShowHelp(true)}><CircleHelp size={18} /><span>{t('Помощь')}</span></button>
           {token && <button className="nav-item logout-item" onClick={disconnect}><LogOut size={18} /><span>{t('Отключиться')}</span></button>}
         </div>
       </aside>
@@ -637,8 +705,8 @@ function App() {
           <div className="topbar-actions">
             <div className={`api-status ${token ? 'api-status-connected' : ''}`}><span />{token ? t('Подключено') : t('Ожидание API')}</div>
             <LanguageSwitcher />
-            <Notifications key={token} token={token} onOpenTasks={() => { goTo('tasks'); if (token) void refreshData(token, 0).catch(() => undefined) }} />
-            <ProfileMenu profile={profile} onSignIn={() => setShowConnect(true)} onSignOut={disconnect} />
+            <Notifications key={token} token={token} onOpenTasks={() => { goTo('tasks'); if (token) void refreshData(token, 0).catch(() => undefined) }} onOpenInstance={(id) => void openInstance(id)} onOpenSettings={() => goTo('profile')} />
+            <ProfileMenu profile={profile} onOpenProfile={() => goTo('profile')} onSignIn={() => setShowConnect(true)} onSignOut={disconnect} />
           </div>
         </header>
 
@@ -730,12 +798,12 @@ function App() {
                     <button className="button button-secondary button-small" onClick={() => void exportImage('png')}>PNG</button>
                     <button className="button button-secondary button-small" onClick={() => void exportImage('pdf')}>PDF</button>
                   </div>
-                  <button className="button button-secondary button-small" onClick={() => { void editorRef.current?.reset().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : t('Не удалось сбросить диаграмму.'))) }}><RefreshCw size={14} />{t('Сбросить')}</button>
+                  <button className="button button-secondary button-small" onClick={() => { if (!window.confirm(t('Сбросить диаграмму? Текущая схема в редакторе будет потеряна.'))) return; setPublishedInfo(''); void editorRef.current?.reset().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : t('Не удалось сбросить диаграмму.'))) }}><RefreshCw size={14} />{t('Сбросить')}</button>
                 </div>
               </div>
-              <div className="editor-surface"><BpmnEditor ref={editorRef} onMessage={notifyEditor} onSelectTask={setSelectedNode} /></div>
+              <div className="editor-surface"><BpmnEditor ref={editorRef} onMessage={notifyEditor} onSelectTask={setSelectedNode} onSelectStep={setSelectedStep} /></div>
               <div className="editor-footer">
-                <span><span className="live-dot" />{t('Черновик · не опубликован')}</span>
+                <span><span className="live-dot" />{publishedInfo ? `${publishedInfo} · ${t('правки после этого не опубликованы')}` : t('Черновик · не опубликован')}</span>
                 <span>{t('Диаграмма BPMN 2.0')}</span>
               </div>
               {editorMessage && <div className="inline-hint"><CircleHelp size={15} />{editorMessage}</div>}
@@ -756,8 +824,17 @@ function App() {
                     <label className="field"><span>{t('Срок (SLA)')} <em>dueDate</em></span><input value={selectedNode.dueDate} onChange={(event) => editorRef.current?.updateSelectedTask({ dueDate: event.target.value })} placeholder={t('PT8H, P2D или дата 2026-12-31T18:00:00')} aria-invalid={!isValidDueDate(selectedNode.dueDate)} />{isValidDueDate(selectedNode.dueDate) ? <small>{t('ISO 8601: PT8H — 8 часов, P2D — 2 дня с создания задачи')}</small> : <small className="field-error" role="alert">{t('Неверный формат. Примеры: PT8H, P2D, 2026-12-31T18:00:00')}</small>}</label>
                   </div>
                 )}
+                {selectedNode && (
+                  <div className="form-grid assignment-grid">
+                    <label className="field"><span>{t('Эскалация через')} <em>escalateAfter</em></span><input value={selectedNode.escalateAfter} onChange={(event) => editorRef.current?.updateSelectedTask({ escalateAfter: event.target.value })} placeholder="PT1H" aria-invalid={!isValidDelay(selectedNode.escalateAfter)} />{isValidDelay(selectedNode.escalateAfter) ? <small>{t('ISO 8601 после срока: PT1H, P1D. Пусто — сразу.')}</small> : <small className="field-error" role="alert">{t('Неверный формат. Примеры: PT1H, P1D')}</small>}</label>
+                    <label className="field"><span>{t('Передать группе')} <em>escalationGroup</em></span><input value={selectedNode.escalationGroup} onChange={(event) => editorRef.current?.updateSelectedTask({ escalationGroup: event.target.value })} placeholder="deans" /><small>{t('Просроченная задача освобождается и открывается этой группе')}</small></label>
+                    <label className="field"><span>{t('Или пользователю')} <em>escalationUser</em></span><input value={selectedNode.escalationUser} onChange={(event) => editorRef.current?.updateSelectedTask({ escalationUser: event.target.value })} /><small>{t('ID пользователя; задача назначается на него')}</small></label>
+                  </div>
+                )}
+                {selectedNode && (selectedNode.escalationGroup || selectedNode.escalationUser || selectedNode.escalateAfter) && !selectedNode.dueDate.trim() && <p className="assignment-warning" role="alert">{t('Для эскалации задайте срок (SLA) задачи.')}</p>}
                 {selectedNode && selectedNode.assignee.trim() && (selectedNode.candidateGroups.trim() || selectedNode.candidateUsers.trim()) && <p className="assignment-warning" role="alert">{t('Исполнитель задан вместе с кандидатами: задача сразу достанется исполнителю, и взять её из группы будет нельзя. Очистите поле «Исполнитель».')}</p>}
               </div>
+              <AutoStepPanel step={selectedStep} onChange={(change) => editorRef.current?.updateSelectedStep(change)} />
               <FormBuilder editorRef={editorRef} selectedTask={selectedNode} />
               <div className="version-panel">
                 <div className="form-section-title"><div><h3><History size={16} />{t('История версий')}</h3><p>{t('Каждая публикация создаёт новую версию. Любую можно открыть в редакторе.')}</p></div></div>
@@ -775,11 +852,11 @@ function App() {
                 <div className="form-section-title"><div><h3>{t('Публикация процесса')}</h3><p>{t('После публикации диаграмма станет доступна для запуска в текущем tenant.')}</p></div><LockKeyhole size={18} /></div>
                 <div className="form-grid">
                   <label className="field"><span>{t('Ключ процесса')}</span><input value={deployKey} onChange={(event) => setDeployKey(event.target.value)} placeholder={t('Например, approvalRequest')} pattern="[A-Za-z][A-Za-z0-9._\-]{1,99}" required title={t('Латинская буква в начале; далее буквы, цифры, точка, дефис или подчёркивание')} /><small>{t('Латинская буква в начале, от 2 до 100 символов')}</small></label>
-                  <label className="field"><span>{t('Название процесса')}</span><input value={deployName} onChange={(event) => setDeployName(event.target.value)} placeholder={t('Согласование заявки')} maxLength={200} required /></label>
+                  <label className="field"><span>{t('Название процесса')}</span><input value={deployName} onChange={(event) => setDeployName(event.target.value)} placeholder={t('Согласование заявки')} maxLength={200} required /><small>{t('Понятное имя, которое увидят пользователи в каталоге')}</small></label>
                 </div>
                 <div className="deploy-actions">
                   <span><ShieldCheck size={16} />{t('Для публикации нужен scope process:write')}</span>
-                  <button className="button button-primary" type="submit" disabled={!token || busy}><Check size={16} />{t('Опубликовать')}</button>
+                  <button className="button button-primary" type="submit" disabled={!token || busy} title={!token ? t('Сначала подключитесь к API') : undefined}><Check size={16} />{t('Опубликовать')}</button>
                 </div>
                 {!token && <p className="form-note">{t('Подключите API, чтобы опубликовать процесс. Редактор доступен локально.')}</p>}
               </form>
@@ -787,6 +864,7 @@ function App() {
           )}
           {screen === 'tasks' && (
             <Tasks
+              token={token}
               connected={Boolean(token)}
               page={taskPage}
               pageIndex={taskPageIndex}
@@ -800,27 +878,32 @@ function App() {
                 try { await refreshData(token, page) } catch (reason) { setError(reason instanceof Error ? reason.message : t('Не удалось загрузить страницу.')) } finally { setBusy(false) }
               }}
               onConnect={() => setShowConnect(true)}
+              onGoProcesses={() => goTo('processes')}
             />
           )}
           {screen === 'instances' && (
             <section className="panel instance-panel">
               <div className="panel-heading"><div><h2>{t('Поиск экземпляра')}</h2><p>{t('Доступ предоставляется инициатору или участнику задачи в своём tenant.')}</p></div><div className="panel-heading-icon"><Activity size={19} /></div></div>
               <form className="instance-search" onSubmit={findInstance}>
-                <label className="field"><span>{t('Идентификатор экземпляра')}</span><div className="search-field"><Search size={17} /><input value={instanceId} onChange={(event) => setInstanceId(event.target.value)} placeholder={t('Вставьте ID процесса')} required /></div></label>
+                <label className="field"><span>{t('Идентификатор экземпляра')}</span><div className="search-field"><Search size={17} /><input value={instanceId} onChange={(event) => setInstanceId(event.target.value)} placeholder={t('Вставьте ID процесса')} required /></div><small>{t('ID показывается после запуска процесса и в списке «Мои задачи» (строка «Экземпляр»).')}</small></label>
                 <button className="button button-primary" type="submit" disabled={!token || busy}><Search size={16} />{t('Найти')}</button>
               </form>
               {!token && <ConnectHint onClick={() => setShowConnect(true)} />}
               {instance && <InstanceCard instance={instance} />}
               {token && instance && <InstanceDiagram key={instance.id} token={token} instanceId={instance.id} />}
-              {token && !instance && <div className="empty-state"><div className="empty-icon"><Activity size={22} /></div><h3>{t('Введите ID экземпляра')}</h3><p>{t('Если у вас есть доступ к этому процессу, здесь отобразится его текущее состояние.')}</p></div>}
+              {token && instance && <InstanceFiles key={`files-${instance.id}`} token={token} instanceId={instance.id} />}
+              {token && !instance && <div className="empty-state"><div className="empty-icon"><Activity size={22} /></div><h3>{t('Введите ID экземпляра')}</h3><p>{t('Если у вас есть доступ к этому процессу, здесь отобразится его текущее состояние.')}</p><button className="button button-secondary" onClick={() => goTo('tasks')}>{t('Взять ID из моих задач')}</button></div>}
             </section>
           )}
           {screen === 'audit' && <AuditScreen token={token} onConnect={() => setShowConnect(true)} />}
+          {screen === 'profile' && <ProfilePage key={token} token={token} session={profile} onConnect={() => setShowConnect(true)} onOpenTasks={() => goTo('tasks')} onOpenInstance={(id) => void openInstance(id)} onOpenPlans={() => goTo('plans')} />}
+          {screen === 'plans' && <PlansPage key={token} token={token} onConnect={() => setShowConnect(true)} />}
           {screen === 'analytics' && <AnalyticsDashboard token={token} onConnect={() => setShowConnect(true)} />}
         </div>
         <footer className="app-footer"><span>Flowspace · BPMN Process Platform</span><span>{t('Учебный прототип')}</span></footer>
       </main>
 
+      {showHelp && <HelpDialog connected={Boolean(token)} hasDefinitions={definitions.length > 0} onClose={() => setShowHelp(false)} onConnect={() => setShowConnect(true)} onNavigate={goTo} />}
       {showTemplates && <TemplatesDialog onClose={() => setShowTemplates(false)} onOpen={(template) => void openTemplate(template)} />}
       {showConnect && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowConnect(false) }}>
@@ -860,10 +943,10 @@ function App() {
             <h2 id="start-title">{t('Запустить процесс')}</h2>
             <p className="modal-description"><strong>{selectedDefinition.name}</strong><br /><span className="mono-text">{selectedDefinition.key}</span> · {t('версия {version}', { version: selectedDefinition.version })}</p>
             <form onSubmit={startProcess}>
-              <label className="field"><span>{t('Бизнес-ключ')} <em>{t('необязательно')}</em></span><input value={startBusinessKey} onChange={(event) => setStartBusinessKey(event.target.value)} maxLength={255} placeholder={t('Например, REQ-2026-001')} /></label>
+              <label className="field"><span>{t('Бизнес-ключ')} <em>{t('необязательно')}</em></span><input value={startBusinessKey} onChange={(event) => setStartBusinessKey(event.target.value)} maxLength={255} placeholder={t('Например, REQ-2026-001')} /><small>{t('Ваша метка запуска, например номер заявки. Помогает найти запуск позже. Можно оставить пустым.')}</small></label>
               {selectedDefinition.startFormFields.length
                 ? <DynamicForm fields={selectedDefinition.startFormFields} values={startFormValues} onChange={setStartFormValues} />
-                : <><JsonField label={t('Переменные процесса')} value={startVariables} onChange={setStartVariables} /><div className="form-note">{t('Для этой BPMN-диаграммы поля не заданы; передайте переменные как JSON.')}</div></>}
+                : <><VariablesEditor rows={startRows} onChange={setStartRows} /><div className="form-note">{t('Для этой BPMN-диаграммы поля не заданы; при необходимости добавьте переменные вручную.')}</div></>}
               <div className="modal-actions"><button className="button button-secondary" type="button" onClick={() => setSelectedDefinition(null)}>{t('Отмена')}</button><button className="button button-primary" type="submit" disabled={busy}>{busy ? t('Запуск…') : t('Запустить процесс')}</button></div>
             </form>
           </section>
@@ -880,19 +963,16 @@ function App() {
             <form onSubmit={completeTask}>
               {selectedTask.formFields.length
                 ? <DynamicForm fields={selectedTask.formFields} values={taskFormValues} onChange={setTaskFormValues} />
-                : <JsonField label={t('Переменные результата')} value={taskVariables} onChange={setTaskVariables} />}
-              <div className="form-note">{t('Backend разрешит действие, только если задача назначена текущему пользователю.')}</div>
+                : <VariablesEditor rows={taskRows} onChange={setTaskRows} loading={taskRowsLoading} decisionButtons />}
+              <div className="form-note">{t('Заполните поля и нажмите «Подтвердить выполнение». Если пишет, что задача не ваша, вернитесь в «Мои задачи» и нажмите «Взять себе».')}</div>
               <div className="modal-actions"><button className="button button-secondary" type="button" onClick={() => setSelectedTask(null)}>{t('Отмена')}</button><button className="button button-primary" type="submit" disabled={busy}>{busy ? t('Сохранение…') : t('Подтвердить выполнение')}</button></div>
             </form>
+            {token && <TaskCollaboration key={selectedTask.id} token={token} task={selectedTask} onReassigned={(message) => void reassigned(message)} />}
           </section>
         </div>
       )}
     </div>
   )
-}
-
-function JsonField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return <label className="field"><span>{label}</span><textarea className="json-input" value={value} onChange={(event) => onChange(event.target.value)} spellCheck={false} rows={5} /></label>
 }
 
 function DynamicForm({
@@ -978,6 +1058,8 @@ function Overview({
 
       {!connected && <ConnectHint onClick={onConnect} />}
 
+      <Onboarding connected={connected} hasDefinitions={definitions.length > 0} onConnect={onConnect} onNavigate={onNavigate} />
+
       <div className="section-heading"><div><h2>{t('Рабочая сводка')}</h2><p>{t('Данные вашего рабочего пространства')}</p></div><button className="link-button" onClick={() => onNavigate('processes')}>{t('Все процессы')} <ArrowRight size={15} /></button></div>
       <div className="stats-grid">
         <StatCard label={t('Опубликованные процессы')} value={connected ? String(definitions.length) : '—'} icon={<GitBranch size={19} />} tone="blue" trend={t('В вашем tenant')} />
@@ -1043,15 +1125,18 @@ function Processes({
 }
 
 function Tasks({
+  token,
   connected,
-  page,
-  pageIndex,
+  page: inboxPage,
+  pageIndex: inboxPageIndex,
   busy,
   onComplete,
   onClaim,
   onPageChange,
   onConnect,
+  onGoProcesses,
 }: {
+  token: string
   connected: boolean
   page: TaskPage | null
   pageIndex: number
@@ -1060,22 +1145,48 @@ function Tasks({
   onClaim: (task: ProcessTask, release: boolean) => void
   onPageChange: (page: number) => void
   onConnect: () => void
+  onGoProcesses: () => void
 }) {
   const [query, setQuery] = useState('')
-  const filteredTasks = page?.items.filter((task) => {
-    const text = `${task.name} ${task.processInstanceId}`.toLocaleLowerCase()
-    return text.includes(query.trim().toLocaleLowerCase())
-  }) ?? []
+  const [searchIndex, setSearchIndex] = useState(0)
+  const [found, setFound] = useState<{ key: string; page: TaskPage | null; error: string } | null>(null)
+  const searchText = query.trim()
+  const searchKey = `${searchIndex}:${searchText}`
+
+  // The search runs on the server over all pages. A refreshed inbox (claim, completion) repeats it.
+  useEffect(() => {
+    if (!token || !searchText) return
+    const request = { active: true }
+    const timer = window.setTimeout(() => {
+      api.listTasks(token, searchIndex, 20, searchText)
+        .then((result) => { if (request.active) setFound({ key: searchKey, page: result, error: '' }) })
+        .catch((reason: unknown) => {
+          const error = reason instanceof Error ? reason.message : t('Не удалось загрузить страницу.')
+          if (request.active) setFound({ key: searchKey, page: null, error })
+        })
+    }, 300)
+    return () => {
+      request.active = false
+      window.clearTimeout(timer)
+    }
+  }, [token, searchText, searchIndex, searchKey, inboxPage])
+
+  const searching = Boolean(searchText)
+  const current = searching && found?.key === searchKey ? found : null
+  const page = searching ? current?.page ?? null : inboxPage
+  const pageIndex = searching ? searchIndex : inboxPageIndex
+  const changePage = searching ? setSearchIndex : onPageChange
+  const tasks = page?.items ?? []
 
   return (
     <section className="panel table-panel">
-      <div className="panel-heading list-heading"><div><h2>{t('Входящие задачи')}</h2><p>{connected ? t('Назначенные вам и доступные вашим группам задачи') : t('Список задач доступен после подключения API')}</p></div><span className="soft-count">{connected ? page?.items.length ?? 0 : '—'}</span></div>
-      {connected && (page?.overdueTotal ?? 0) > 0 && <div className="overdue-banner" role="status"><AlarmClock size={16} />{t('Просрочено задач: {count}. Срок (SLA) истёк — выполните их в первую очередь.', { count: page?.overdueTotal ?? 0 })}</div>}
-      <div className="task-toolbar"><label className="search-field task-search"><Search size={15} /><input aria-label={t('Поиск задач')} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('Поиск по названию или ID')} /></label><span className="toolbar-note"><ShieldCheck size={15} />{t('Поиск по текущей странице')}</span></div>
-      {!connected ? <ConnectHint onClick={onConnect} /> : !page?.items.length ? <div className="empty-state"><div className="empty-icon empty-icon-green"><CheckCircle2 size={23} /></div><h3>{t('Нет открытых задач')}</h3><p>{t('Задачи появятся здесь после запуска процессов — назначенные вам или доступные вашей группе.')}</p></div> : !filteredTasks.length ? <div className="empty-inline"><span>{t('На этой странице нет задач по заданному поиску.')}</span></div> : (
-        <div className="task-list">{filteredTasks.map((task) => <div className={`task-row ${task.overdue ? 'task-row-overdue' : ''}`} key={task.id}><div className="task-avatar">{task.name.slice(0, 1).toLocaleUpperCase()}</div><div className="task-main"><strong>{task.name}</strong><span>{t('Экземпляр')} <code>{task.processInstanceId}</code></span>{task.candidateGroups.length > 0 && <span className="task-groups"><Users size={12} />{t('Группа: {groups}', { groups: task.candidateGroups.join(', ') })}</span>}</div><div className="task-date"><span>{t('Создана')}</span><strong>{formatDate(task.createdAt)}</strong></div>{task.dueDate ? <div className={`task-date task-due ${task.overdue ? 'task-due-overdue' : ''}`}><span>{t('Срок')}</span><strong>{formatDate(task.dueDate)}</strong><small>{formatRelative(task.dueDate)}</small></div> : <div className="task-date task-due"><span>{t('Срок')}</span><strong>—</strong></div>}{task.overdue ? <span className="status-pill status-overdue"><i />{t('Просрочена')}</span> : task.claimable ? <span className="status-pill status-pending"><i />{t('Не взята')}</span> : <span className="status-pill status-active"><i />{t('В работе')}</span>}{task.claimable ? <button className="button button-primary button-small" disabled={busy} onClick={() => onClaim(task, false)}><Hand size={14} />{t('Взять себе')}</button> : <div className="task-actions"><button className="button button-secondary button-small" onClick={() => onComplete(task)}>{t('Открыть задачу')} <ArrowRight size={14} /></button>{(task.candidateGroups.length > 0 || task.candidateUsers.length > 0) && <button className="icon-button" title={t('Вернуть в общий список')} aria-label={t('Вернуть в общий список')} disabled={busy} onClick={() => onClaim(task, true)}><Undo2 size={15} /></button>}</div>}</div>)}</div>
+      <div className="panel-heading list-heading"><div><h2>{t('Входящие задачи')}</h2><p>{connected ? t('Назначенные вам и доступные вашим группам задачи') : t('Список задач доступен после подключения API')}</p></div><span className="soft-count">{connected ? tasks.length : '—'}</span></div>
+      {connected && (inboxPage?.overdueTotal ?? 0) > 0 && <div className="overdue-banner" role="status"><AlarmClock size={16} />{t('Просрочено задач: {count}. Срок (SLA) истёк — выполните их в первую очередь.', { count: inboxPage?.overdueTotal ?? 0 })}</div>}
+      <div className="task-toolbar"><label className="search-field task-search"><Search size={15} /><input aria-label={t('Поиск задач')} value={query} onChange={(event) => { setQuery(event.target.value); setSearchIndex(0) }} maxLength={200} placeholder={t('Поиск по названию или ID')} /></label><span className="toolbar-note"><ShieldCheck size={15} />{t('Название задачи или полный ID')}</span></div>
+      {!connected ? <ConnectHint onClick={onConnect} /> : searching && !current ? <div className="empty-inline" role="status"><span>{t('Ищем задачи…')}</span></div> : current?.error ? <div className="empty-inline" role="alert"><span>{current.error}</span></div> : searching && !tasks.length ? <div className="empty-inline"><span>{t('Задач по этому запросу не найдено.')}</span></div> : !tasks.length ? <div className="empty-state"><div className="empty-icon empty-icon-green"><CheckCircle2 size={23} /></div><h3>{t('Нет открытых задач')}</h3><p>{t('Задачи появятся здесь после запуска процессов — назначенные вам или доступные вашей группе.')}</p><button className="button button-primary" onClick={onGoProcesses}><Play size={16} />{t('Запустить процесс')}</button></div> : (
+        <div className="task-list">{tasks.map((task) => <div className={`task-row ${task.overdue ? 'task-row-overdue' : ''}`} key={task.id}><div className="task-avatar">{task.name.slice(0, 1).toLocaleUpperCase()}</div><div className="task-main"><strong>{task.name}</strong><span>{t('Экземпляр')} <code>{task.processInstanceId}</code></span>{task.candidateGroups.length > 0 && <span className="task-groups"><Users size={12} />{t('Группа: {groups}', { groups: task.candidateGroups.join(', ') })}</span>}{task.owner && task.owner !== task.assignee && <span className="task-groups"><UserRoundCheck size={12} />{t('Делегировал: {name}', { name: task.ownerName || task.owner })}</span>}{task.escalated && <span className="task-groups task-escalated"><TrendingUp size={12} />{t('Эскалирована')}</span>}</div><div className="task-date"><span>{t('Создана')}</span><strong>{formatDate(task.createdAt)}</strong></div>{task.dueDate ? <div className={`task-date task-due ${task.overdue ? 'task-due-overdue' : ''}`}><span>{t('Срок')}</span><strong>{formatDate(task.dueDate)}</strong><small>{formatRelative(task.dueDate)}</small></div> : <div className="task-date task-due"><span>{t('Срок')}</span><strong>—</strong></div>}{task.overdue ? <span className="status-pill status-overdue"><i />{t('Просрочена')}</span> : task.claimable ? <span className="status-pill status-pending"><i />{t('Не взята')}</span> : <span className="status-pill status-active"><i />{t('В работе')}</span>}{task.claimable ? <button className="button button-primary button-small" disabled={busy} onClick={() => onClaim(task, false)}><Hand size={14} />{t('Взять себе')}</button> : <div className="task-actions"><button className="button button-secondary button-small" onClick={() => onComplete(task)}>{t('Открыть задачу')} <ArrowRight size={14} /></button>{(task.candidateGroups.length > 0 || task.candidateUsers.length > 0) && <button className="icon-button" title={t('Вернуть в общий список')} aria-label={t('Вернуть в общий список')} disabled={busy} onClick={() => onClaim(task, true)}><Undo2 size={15} /></button>}</div>}</div>)}</div>
       )}
-      {connected && page && <div className="pagination"><span>{t('Страница {page}', { page: pageIndex + 1 })}</span><div><button className="button button-secondary button-small" disabled={pageIndex === 0 || busy} onClick={() => onPageChange(pageIndex - 1)}><ArrowLeft size={14} />{t('Назад')}</button><button className="button button-secondary button-small" disabled={!page.hasNext || busy} onClick={() => onPageChange(pageIndex + 1)}>{t('Далее')}<ArrowRight size={14} /></button></div></div>}
+      {connected && page && <div className="pagination"><span>{t('Страница {page}', { page: pageIndex + 1 })}</span><div><button className="button button-secondary button-small" disabled={pageIndex === 0 || busy} onClick={() => changePage(pageIndex - 1)}><ArrowLeft size={14} />{t('Назад')}</button><button className="button button-secondary button-small" disabled={!page.hasNext || busy} onClick={() => changePage(pageIndex + 1)}>{t('Далее')}<ArrowRight size={14} /></button></div></div>}
     </section>
   )
 }

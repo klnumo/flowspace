@@ -129,6 +129,12 @@ public class ProcessInstanceService {
                 .processInstanceId(instanceId)
                 .taskTenantId(tenantId)
                 .taskAssignee(subject)
+                .count() > 0
+                // Whoever delegated a task keeps following the process.
+                || taskService.createTaskQuery()
+                .processInstanceId(instanceId)
+                .taskTenantId(tenantId)
+                .taskOwner(subject)
                 .count() > 0;
     }
 
@@ -143,6 +149,11 @@ public class ProcessInstanceService {
                 .processInstanceId(historic.getId())
                 .taskTenantId(tenantId)
                 .taskAssignee(subject)
+                .count() > 0
+                || historyService.createHistoricTaskInstanceQuery()
+                .processInstanceId(historic.getId())
+                .taskTenantId(tenantId)
+                .taskOwner(subject)
                 .count() > 0;
     }
 }

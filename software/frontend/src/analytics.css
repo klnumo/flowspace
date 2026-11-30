@@ -112,3 +112,15 @@
   .an-sla { flex-direction: column; align-items: stretch; gap: 12px; }
   .an-tile { padding: 12px; }
 }
+
+/* Warning: the report covers only part of the history (response field "truncated"). */
+.an-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid #d9a441;
+  border-radius: var(--radius-sm);
+  background: rgba(217, 164, 65, 0.12);
+  font-size: 14px;
+}

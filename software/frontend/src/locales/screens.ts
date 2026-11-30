@@ -22,6 +22,7 @@ const screens: Dictionary = {
   'Экспорт…': { kk: 'Экспортталуда…', en: 'Exporting…' },
   'Скачать CSV': { kk: 'CSV жүктеп алу', en: 'Download CSV' },
   'Загрузка исторических данных…': { kk: 'Тарихи деректер жүктелуде…', en: 'Loading historical data…' },
+  'Данных за период слишком много: длительности, шаги и динамика посчитаны только по самым новым записям. Выберите меньший период.': { kk: 'Кезең бойынша деректер тым көп: ұзақтықтар, қадамдар және динамика тек ең жаңа жазбалар бойынша есептелген. Қысқарақ кезеңді таңдаңыз.', en: 'There is too much data for this period: durations, steps and daily dynamics cover only the newest records. Choose a shorter period.' },
   'Экземпляры процессов': { kk: 'Процесс даналары', en: 'Process instances' },
   'Запущено': { kk: 'Іске қосылды', en: 'Started' },
   'Завершено': { kk: 'Аяқталды', en: 'Completed' },
@@ -120,9 +121,7 @@ const screens: Dictionary = {
   'Уведомления: {count}': { kk: 'Хабарландырулар: {count}', en: 'Notifications: {count}' },
   'Уведомления': { kk: 'Хабарландырулар', en: 'Notifications' },
   'Очистить': { kk: 'Тазалау', en: 'Clear' },
-  'Новых и просроченных задач нет.': { kk: 'Жаңа және мерзімі өткен тапсырмалар жоқ.', en: 'No new or overdue tasks.' },
   'Задача просрочена': { kk: 'Тапсырманың мерзімі өтті', en: 'Task overdue' },
-  'Новая задача': { kk: 'Жаңа тапсырма', en: 'New task' },
 }
 
 export default screens

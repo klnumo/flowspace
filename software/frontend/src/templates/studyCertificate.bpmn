@@ -3,16 +3,19 @@
   <bpmn:process id="studyCertificate" name="Справка об обучении" isExecutable="true">
     <bpmn:startEvent id="start" name="Заявка студента" flowable:initiator="initiator" />
     <bpmn:userTask id="prepare" name="Подать заявку на справку" flowable:assignee="${initiator}" flowable:dueDate="P1D">
-      <bpmn:documentation>FLOWSPACE_FORM_SCHEMA_V1:[{"id": "place", "label": "Место предъявления", "type": "string", "required": true, "maxLength": 200}]</bpmn:documentation>
+      <bpmn:documentation>FLOWSPACE_FORM_SCHEMA_V1:[{"id": "fullName", "label": "ФИО студента", "type": "string", "required": true, "maxLength": 200}, {"id": "faculty", "label": "Факультет", "type": "string", "required": false, "maxLength": 200}, {"id": "course", "label": "Курс", "type": "integer", "required": false, "minimum": 1, "maximum": 7}, {"id": "place", "label": "Место предъявления", "type": "string", "required": true, "maxLength": 200}]</bpmn:documentation>
     </bpmn:userTask>
-    <bpmn:userTask id="methodist" name="Утвердить методистом" flowable:candidateGroups="methodists" flowable:dueDate="P1D">
+    <bpmn:userTask id="methodist" name="Утвердить методистом" flowable:candidateGroups="methodists" flowable:dueDate="P1D" flowable:escalationGroup="deans" flowable:escalateAfter="PT4H">
       <bpmn:documentation>FLOWSPACE_FORM_SCHEMA_V1:[{"id": "approved", "label": "Утверждено", "type": "boolean", "required": true}, {"id": "comment", "label": "Комментарий", "type": "string", "required": false, "maxLength": 1000}]</bpmn:documentation>
     </bpmn:userTask>
     <bpmn:exclusiveGateway id="gw1" name="Утверждено методистом?" />
-    <bpmn:userTask id="dean" name="Утвердить деканом" flowable:candidateGroups="deans" flowable:dueDate="P1D">
+    <bpmn:userTask id="dean" name="Утвердить деканом" flowable:candidateGroups="deans" flowable:dueDate="P1D" flowable:escalationGroup="managers" flowable:escalateAfter="PT4H">
       <bpmn:documentation>FLOWSPACE_FORM_SCHEMA_V1:[{"id": "deanApproved", "label": "Утверждено", "type": "boolean", "required": true}, {"id": "deanComment", "label": "Комментарий", "type": "string", "required": false, "maxLength": 1000}]</bpmn:documentation>
     </bpmn:userTask>
     <bpmn:exclusiveGateway id="gw2" name="Утверждено деканом?" />
+    <bpmn:serviceTask id="generate" name="Сформировать справку (PDF)" flowable:delegateExpression="${platformAutoStep}" flowable:autoAction="document" flowable:autoDocument="studyCertificate" />
+    <bpmn:serviceTask id="notifyRejected1" name="Сообщить об отказе методиста" flowable:delegateExpression="${platformAutoStep}" flowable:autoAction="notify" flowable:autoRecipient="initiator" flowable:autoTitle="Справка об обучении: отказ" flowable:autoMessage="Методист отклонил заявку. {comment}" />
+    <bpmn:serviceTask id="notifyRejected2" name="Сообщить об отказе декана" flowable:delegateExpression="${platformAutoStep}" flowable:autoAction="notify" flowable:autoRecipient="initiator" flowable:autoTitle="Справка об обучении: отказ" flowable:autoMessage="Декан отклонил заявку. {deanComment}" />
     <bpmn:endEvent id="done" name="Справка готова" />
     <bpmn:endEvent id="rejected1" name="Отказано методистом" />
     <bpmn:endEvent id="rejected2" name="Отказано деканом" />
@@ -20,10 +23,13 @@
     <bpmn:sequenceFlow id="f2" sourceRef="prepare" targetRef="methodist" />
     <bpmn:sequenceFlow id="f3" sourceRef="methodist" targetRef="gw1" />
     <bpmn:sequenceFlow id="f4" name="Да" sourceRef="gw1" targetRef="dean"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approved}</bpmn:conditionExpression></bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="f5" name="Нет" sourceRef="gw1" targetRef="rejected1"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!approved}</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f5" name="Нет" sourceRef="gw1" targetRef="notifyRejected1"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!approved}</bpmn:conditionExpression></bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="f6" sourceRef="dean" targetRef="gw2" />
-    <bpmn:sequenceFlow id="f7" name="Да" sourceRef="gw2" targetRef="done"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${deanApproved}</bpmn:conditionExpression></bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="f8" name="Нет" sourceRef="gw2" targetRef="rejected2"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!deanApproved}</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f7" name="Да" sourceRef="gw2" targetRef="generate"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${deanApproved}</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f8" name="Нет" sourceRef="gw2" targetRef="notifyRejected2"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!deanApproved}</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f9" sourceRef="generate" targetRef="done" />
+    <bpmn:sequenceFlow id="f10" sourceRef="notifyRejected1" targetRef="rejected1" />
+    <bpmn:sequenceFlow id="f11" sourceRef="notifyRejected2" targetRef="rejected2" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="BPMNDiagram_studyCertificate">
     <bpmndi:BPMNPlane id="BPMNPlane_studyCertificate" bpmnElement="studyCertificate">
@@ -33,17 +39,23 @@
       <bpmndi:BPMNShape id="gw1_di" bpmnElement="gw1"><dc:Bounds x="495.0" y="195.0" width="50" height="50" /></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="dean_di" bpmnElement="dean"><dc:Bounds x="600" y="180" width="100" height="80" /></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="gw2_di" bpmnElement="gw2"><dc:Bounds x="755.0" y="195.0" width="50" height="50" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="done_di" bpmnElement="done"><dc:Bounds x="862.0" y="202.0" width="36" height="36" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="rejected1_di" bpmnElement="rejected1"><dc:Bounds x="502.0" y="352.0" width="36" height="36" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="rejected2_di" bpmnElement="rejected2"><dc:Bounds x="762.0" y="352.0" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="done_di" bpmnElement="done"><dc:Bounds x="1012" y="202" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rejected1_di" bpmnElement="rejected1"><dc:Bounds x="502" y="452" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rejected2_di" bpmnElement="rejected2"><dc:Bounds x="762" y="452" width="36" height="36" /></bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><di:waypoint x="138" y="220" /><di:waypoint x="190" y="220" /></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><di:waypoint x="290" y="220" /><di:waypoint x="340" y="220" /></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3"><di:waypoint x="440" y="220" /><di:waypoint x="495" y="220" /></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4"><di:waypoint x="545" y="220" /><di:waypoint x="600" y="220" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5"><di:waypoint x="520" y="245" /><di:waypoint x="520" y="352" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5"><di:waypoint x="520" y="245" /><di:waypoint x="520" y="320" /></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6"><di:waypoint x="700" y="220" /><di:waypoint x="755" y="220" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7"><di:waypoint x="805" y="220" /><di:waypoint x="862" y="220" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f8_di" bpmnElement="f8"><di:waypoint x="780" y="245" /><di:waypoint x="780" y="352" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7"><di:waypoint x="805" y="220" /><di:waypoint x="860" y="220" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f8_di" bpmnElement="f8"><di:waypoint x="780" y="245" /><di:waypoint x="780" y="320" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="generate_di" bpmnElement="generate"><dc:Bounds x="860" y="180" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="notifyRejected1_di" bpmnElement="notifyRejected1"><dc:Bounds x="470" y="320" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="notifyRejected2_di" bpmnElement="notifyRejected2"><dc:Bounds x="730" y="320" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f9_di" bpmnElement="f9"><di:waypoint x="960" y="220" /><di:waypoint x="1012" y="220" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f10_di" bpmnElement="f10"><di:waypoint x="520" y="400" /><di:waypoint x="520" y="452" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f11_di" bpmnElement="f11"><di:waypoint x="780" y="400" /><di:waypoint x="780" y="452" /></bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
 </bpmn:definitions>

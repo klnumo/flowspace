@@ -1,0 +1,154 @@
+/* Вариант C «Аврора»: яркая продуктовая тема с градиентами, цветными тенями и крупной геометрией.
+   Подключается поверх theme.css (пока не импортирован, только для сравнения). */
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&display=swap');
+
+:root {
+  --font: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --ink: #1b1340;
+  --ink-2: #3d3566;
+  --muted: #6e6895;
+  --line: #ebe6fb;
+  --line-strong: #dcd4f7;
+  --canvas: #f6f3ff;
+  --surface: #fff;
+  --blue: #6d3df5;
+  --blue-dark: #5326dc;
+  --accent: #ff4d8d;
+  --accent-soft: #efe9ff;
+  --accent-soft-warm: #ffe9f1;
+  --grad: linear-gradient(135deg, #6d3df5 0%, #b23cf0 50%, #ff4d8d 100%);
+  --radius: 20px;
+  --radius-sm: 12px;
+  --shadow: 0 2px 4px rgb(80 50 180 / 4%), 0 14px 34px -16px rgb(80 50 180 / 22%);
+  --shadow-lift: 0 4px 8px rgb(80 50 180 / 6%), 0 22px 44px -16px rgb(109 61 245 / 38%);
+  color: var(--ink);
+  background: var(--canvas);
+}
+
+body {
+  background:
+    radial-gradient(700px 420px at 100% 0, rgb(255 77 141 / 16%), transparent 65%),
+    radial-gradient(800px 500px at 30% -10%, rgb(109 61 245 / 16%), transparent 65%),
+    radial-gradient(600px 400px at 0 100%, rgb(39 200 255 / 12%), transparent 65%),
+    var(--canvas);
+  background-attachment: fixed;
+}
+::selection { background: #6d3df5; color: #fff; }
+h1, h2, h3, .page-heading h1, .modal h2, .stat-value, .an-tile > strong, .an-sla-value { font-family: var(--font-display); }
+
+/* Боковая панель: насыщенный градиент */
+.sidebar {
+  background:
+    radial-gradient(240px 200px at 100% 100%, rgb(255 77 141 / 45%), transparent 70%),
+    radial-gradient(260px 220px at 0 0, rgb(39 200 255 / 30%), transparent 70%),
+    linear-gradient(180deg, #4a1fd1 0%, #3b149f 100%);
+  border-right: 0; color: #e6defe;
+}
+.brand-mark { background: #fff; color: #6d3df5; border-radius: 14px; box-shadow: 0 10px 24px -8px rgb(0 0 0 / 40%); }
+.brand-copy span { color: #fff; font-family: var(--font-display); font-weight: 800; font-size: 21px; letter-spacing: -0.6px; }
+.brand-copy small, .nav-label { color: #b9a9f7; }
+.nav-item { color: #ddd3ff; border-radius: 12px; }
+.nav-item:hover { background: rgb(255 255 255 / 12%); color: #fff; }
+.nav-item-active, .nav-item-active:hover { background: #fff; color: #4a1fd1; box-shadow: 0 10px 22px -10px rgb(0 0 0 / 45%); }
+.nav-item-active::before { display: none; }
+.nav-item-active > span:nth-child(2) { font-weight: 700; }
+.nav-count { background: rgb(255 255 255 / 20%); color: #fff; }
+.nav-item-active .nav-count { background: var(--grad); color: #fff; }
+.nav-count-alert { background: #ff4d8d; color: #fff; }
+.connection-card { background: rgb(255 255 255 / 12%); border-color: rgb(255 255 255 / 18%); }
+.connection-card strong { color: #fff; }
+.connection-card span:not(.connection-dot) { color: #cfc2ff; }
+.sidebar .icon-button { color: #cfc2ff; }
+.connection-dot-online, .api-status-connected > span { background: #2ee6a6; box-shadow: 0 0 0 3px rgb(46 230 166 / 25%); }
+
+/* Верх */
+.topbar { background: rgb(246 243 255 / 75%); border-bottom: 1px solid var(--line); backdrop-filter: blur(14px) saturate(1.3); }
+.api-status-connected { color: #0f9b6c; }
+.language-switcher { background: #fff; border-color: var(--line-strong); }
+.language-switcher button[aria-pressed='true'] { background: var(--grad); color: #fff; }
+.notification-button i { background: #ff4d8d; }
+
+/* Заголовок */
+.page-heading { border-bottom: 0; }
+.page-heading h1 { font-size: 42px; font-weight: 800; letter-spacing: -1.4px; color: var(--ink); }
+.page-heading h1::after { content: ''; display: block; width: 56px; height: 6px; margin-top: 12px; border-radius: 6px; background: var(--grad); }
+.section-heading h2, .panel-heading h2 { font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: -0.3px; color: var(--ink); }
+
+/* Кнопки */
+.button { border-radius: 14px; font-weight: 700; }
+.button-primary { background: var(--grad); border: 0; color: #fff; box-shadow: 0 12px 24px -10px rgb(178 60 240 / 70%); background-size: 160% 100%; transition: background-position .4s, transform .15s, box-shadow .2s; }
+.button-primary:hover:not(:disabled) { background: var(--grad); background-size: 160% 100%; background-position: 100% 0; transform: translateY(-2px); box-shadow: 0 16px 30px -10px rgb(255 77 141 / 65%); }
+.button-secondary { background: #fff; border-color: var(--line-strong); color: var(--ink-2); }
+.button-secondary:hover:not(:disabled) { border-color: #6d3df5; color: #6d3df5; background: #fff; }
+.button-tonal { background: #efe9ff; color: #5326dc; }
+.button-tonal:hover:not(:disabled) { background: #e3d9ff; }
+.link-button, .panel-footer-link, .text-button { color: #6d3df5; }
+
+/* Поля */
+input, textarea, select { border-radius: 12px; border-color: var(--line-strong); }
+input:focus, textarea:focus, select:focus { border-color: #6d3df5; box-shadow: 0 0 0 4px rgb(109 61 245 / 15%); }
+.search-field { border-color: var(--line-strong); }
+.search-field:focus-within { border-color: #6d3df5; box-shadow: 0 0 0 4px rgb(109 61 245 / 15%); }
+
+/* Карточки */
+.panel, .stat-card, .table-card, .table-panel, .quick-action, .task-row, .instance-result, .an-tile, .an-panel, .an-toolbar {
+  background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow);
+}
+.stat-card { padding: 20px; }
+.stat-card::after { width: 160px; height: 160px; right: -60px; top: -70px; background: radial-gradient(circle, rgb(178 60 240 / 22%), transparent 70%); }
+.stats-grid .stat-card:nth-child(1) { background: linear-gradient(135deg, #6d3df5, #9b5cff); border: 0; }
+.stats-grid .stat-card:nth-child(1) .stat-value, .stats-grid .stat-card:nth-child(1) .stat-top > span, .stats-grid .stat-card:nth-child(1) .stat-trend { color: #fff; }
+.stats-grid .stat-card:nth-child(1) .stat-icon { background: rgb(255 255 255 / 20%); color: #fff; }
+.stat-value { font-size: 46px; font-weight: 800; letter-spacing: -1.5px; }
+.stat-card:hover, .quick-action:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); border-color: var(--line-strong); }
+.stat-blue, .panel-heading-icon, .process-icon, .task-avatar, .modal-icon, .instance-result-icon, .an-tile-head i { background: #efe9ff; color: #6d3df5; }
+.stat-amber, .quick-icon { background: #ffe9f1; color: #e0306f; }
+.stat-green, .modal-icon-green { background: #defbef; color: #0f9b6c; }
+.stat-purple, .quick-action:nth-child(3) .quick-icon { background: #e2f6ff; color: #0a8cc2; }
+.stat-red { background: #ffe9f1; color: #e0306f; }
+.quick-action:nth-child(2) .quick-icon { background: #efe9ff; color: #6d3df5; }
+.quick-icon, .stat-icon { border-radius: 14px; }
+.task-avatar { background: var(--grad); color: #fff; font-family: var(--font-display); font-weight: 800; }
+.mono-badge, .soft-count { background: #f3efff; color: #4a3f80; }
+.version-pill { background: #ffe9f1; color: #c0215b; }
+
+/* Таблицы */
+thead th { background: #f8f6ff; color: #7b72a8; border-bottom-color: var(--line); }
+table tbody tr:hover { background: #faf8ff; }
+
+/* Статусы */
+.status-active { background: #fff3d6; color: #a15c00; }
+.status-complete { background: #defbef; color: #0b7a55; }
+.status-pending { background: #efe9ff; color: #5326dc; }
+.status-overdue { background: #ffe5ec; color: #c0153f; }
+.task-row-overdue { border-color: #ffc9d8; box-shadow: inset 4px 0 0 #ff4d8d, var(--shadow); }
+.task-due-overdue strong, .task-due-overdue small { color: #c0153f; }
+.overdue-banner, .alert-error { background: linear-gradient(90deg, #ffe5ec, #fff0f5); border-color: #ffc9d8; color: #a3123a; }
+.alert-success { border-left-color: #2ee6a6; }
+
+/* Онбординг */
+.onboarding-step { border-radius: 16px; }
+.onboarding-step-done { background: linear-gradient(90deg, #efe9ff, #fff); border-color: #e3d9ff; }
+.onboarding-number { background: var(--grad); box-shadow: 0 6px 14px -4px rgb(178 60 240 / 60%); }
+.onboarding-copy strong em { color: #6d3df5; }
+
+/* Пустые состояния */
+.empty-state { border: 2px dashed var(--line-strong); background: radial-gradient(420px 220px at 50% 0, rgb(178 60 240 / 10%), transparent 70%), #fff; border-radius: 24px; }
+.empty-icon, .empty-icon-green { width: 72px; height: 72px; border-radius: 24px; background: var(--grad); color: #fff; box-shadow: 0 16px 30px -10px rgb(178 60 240 / 60%); transform: rotate(-6deg); }
+.empty-state h3 { font-family: var(--font-display); font-weight: 800; font-size: 22px; }
+
+/* Модальные окна */
+.modal-backdrop { background: rgb(40 20 100 / 45%); backdrop-filter: blur(6px); }
+.modal { border-radius: 26px; border: 0; box-shadow: 0 40px 90px -30px rgb(60 20 160 / 55%); }
+
+/* Редактор, аналитика */
+.ai-draft-panel { background: linear-gradient(110deg, #f3efff, #fff0f6); border-bottom-color: var(--line); }
+.ai-badge { background: var(--grad); color: #fff; }
+.bpmn-canvas .djs-container { background-image: radial-gradient(#d9d0fa 1px, transparent 1.2px); background-color: #fff; }
+.an-layout { --an-secondary: #ff4d8d; --an-late: #e0306f; --an-track: #f0ecff; }
+.an-line-primary { stroke: #6d3df5; stroke-width: 2.5; }
+.an-line-secondary { stroke-width: 2.5; }
+.an-periods button[aria-pressed='true'] { background: var(--grad); color: #fff; }
+.analytics-bar { background: var(--grad); }
+.analytics-bar-track { background: #f0ecff; }

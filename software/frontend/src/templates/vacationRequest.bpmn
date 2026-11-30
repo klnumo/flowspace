@@ -3,12 +3,14 @@
   <bpmn:process id="vacationRequest" name="Заявка на отпуск" isExecutable="true">
     <bpmn:startEvent id="start" name="Заявка сотрудника" flowable:initiator="initiator" />
     <bpmn:userTask id="prepare" name="Подготовить заявку на отпуск" flowable:assignee="${initiator}" flowable:dueDate="P1D">
+      <bpmn:documentation>FLOWSPACE_FORM_SCHEMA_V1:[{"id": "startDate", "label": "Дата начала отпуска", "type": "date", "required": true}, {"id": "endDate", "label": "Дата окончания отпуска", "type": "date", "required": true}, {"id": "reason", "label": "Комментарий", "type": "string", "required": false, "maxLength": 1000}]</bpmn:documentation>
     </bpmn:userTask>
     <bpmn:userTask id="approve" name="Согласовать руководителем" flowable:candidateGroups="managers" flowable:dueDate="P2D">
       <bpmn:documentation>FLOWSPACE_FORM_SCHEMA_V1:[{"id": "approved", "label": "Согласовано", "type": "boolean", "required": true}, {"id": "comment", "label": "Комментарий", "type": "string", "required": false, "maxLength": 1000}]</bpmn:documentation>
     </bpmn:userTask>
     <bpmn:exclusiveGateway id="gateway" name="Одобрено?" />
     <bpmn:userTask id="hr" name="Оформить отпуск в кадрах" flowable:candidateGroups="reviewers" flowable:dueDate="P3D">
+      <bpmn:documentation>FLOWSPACE_FORM_SCHEMA_V1:[{"id": "orderNumber", "label": "Номер приказа", "type": "string", "required": false, "maxLength": 100}]</bpmn:documentation>
     </bpmn:userTask>
     <bpmn:endEvent id="done" name="Отпуск оформлен" />
     <bpmn:endEvent id="rejected" name="Отказано" />

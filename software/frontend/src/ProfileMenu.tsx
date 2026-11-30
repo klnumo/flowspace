@@ -18,9 +18,10 @@ const sourceLabels: Record<AuthSource, { short: string; full: string }> = {
   basic: { short: 'Локальный вход', full: 'Локальная учётная запись (Basic Auth)' },
 }
 
-export default function ProfileMenu({ profile, onSignIn, onSignOut }: {
+export default function ProfileMenu({ profile, onOpenProfile, onSignIn, onSignOut }: {
   /** null while nobody is signed in. */
   profile: UserProfile | null
+  onOpenProfile: () => void
   onSignIn: () => void
   onSignOut: () => void
 }) {
@@ -97,6 +98,7 @@ export default function ProfileMenu({ profile, onSignIn, onSignOut }: {
           {profile?.role === 'viewer' && <p className="profile-note">{t('Только просмотр: публиковать и запускать процессы, выполнять задачи и использовать AI-генерацию нельзя.')}</p>}
           {!profile && <p className="profile-note">{t('Войдите, чтобы увидеть свои данные и задачи.')}</p>}
           <footer>
+            {profile && <button type="button" className="button button-primary button-full" onClick={() => run(onOpenProfile)}><UserRound size={15} />{t('Профиль и настройки')}</button>}
             {profile
               ? <button type="button" className="button button-secondary button-full" onClick={() => run(onSignOut)}><LogOut size={15} />{t('Выйти')}</button>
               : <button type="button" className="button button-primary button-full" onClick={() => run(onSignIn)}><LockKeyhole size={15} />{t('Войти')}</button>}

@@ -8,6 +8,8 @@ import kz.kaznu.diplom.processplatform.api.dto.ProcessVersionResponse;
 import kz.kaznu.diplom.processplatform.api.dto.ProcessVersionXmlResponse;
 import kz.kaznu.diplom.processplatform.ai.FormMetadataParser;
 import kz.kaznu.diplom.processplatform.audit.AuditService;
+import kz.kaznu.diplom.processplatform.autostep.BpmnDeploymentValidator;
+import kz.kaznu.diplom.processplatform.billing.BillingService;
 import org.flowable.engine.RepositoryService;
 import org.flowable.bpmn.model.BpmnModel;
 import org.flowable.engine.repository.Deployment;
@@ -31,10 +33,17 @@ public class ProcessDefinitionService {
 
     private final AuditService auditService;
 
+    private final BpmnDeploymentValidator deploymentValidator;
+    private final BillingService billingService;
+
     public ProcessDefinitionService(
             RepositoryService repositoryService,
             FormMetadataParser formMetadataParser,
-            AuditService auditService) {
+            AuditService auditService,
+            BpmnDeploymentValidator deploymentValidator,
+            BillingService billingService) {
+        this.deploymentValidator = deploymentValidator;
+        this.billingService = billingService;
         this.repositoryService = repositoryService;
         this.formMetadataParser = formMetadataParser;
         this.auditService = auditService;
@@ -42,6 +51,8 @@ public class ProcessDefinitionService {
 
     @Transactional
     public ProcessDefinitionResponse deploy(String tenantId, DeployProcessRequest request) {
+        deploymentValidator.validate(request.bpmnXml());
+        billingService.requireProcessSlot(tenantId, request.processKey());
         Deployment deployment = repositoryService.createDeployment()
                 .name(request.name())
                 .tenantId(tenantId)

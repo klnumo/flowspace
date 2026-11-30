@@ -34,6 +34,10 @@ export interface ProcessTask {
   name: string
   processInstanceId: string
   assignee: string | null
+  /** Who delegated the task; it can be returned to this user. */
+  owner?: string | null
+  ownerName?: string | null
+  escalated?: boolean
   createdAt?: string
   dueDate?: string | null
   overdue: boolean
@@ -92,20 +96,32 @@ interface ApiProblem {
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
 
+function friendlyStatus(status: number): string {
+  if (status === 401) return t('Сессия истекла или данные для входа неверны. Подключитесь заново.')
+  if (status === 403) return t('Недостаточно прав: для этого действия нужна роль process:write.')
+  if (status === 404) return t('Не найдено. Проверьте введённый идентификатор или обновите страницу.')
+  if (status === 409) return t('Действие уже выполнено или данные изменились. Обновите страницу и попробуйте снова.')
+  if (status >= 500) return t('Ошибка на сервере. Подождите минуту и повторите; если не помогает — сообщите администратору.')
+  return t('Ошибка API ({status})', { status })
+}
+
 export async function request<T>(token: string, path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${apiBaseUrl}${path}`, {
-    ...init,
-    headers: {
-      Authorization: token.startsWith('Basic ') ? token : `Bearer ${token}`,
-      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init?.headers,
-    },
-  })
+  let response: Response
+  try {
+    response = await fetch(`${apiBaseUrl}${path}`, {
+      ...init,
+      headers: {
+        Authorization: token.startsWith('Basic ') ? token : `Bearer ${token}`,
+        ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+        ...init?.headers,
+      },
+    })
+  } catch {
+    throw new Error(t('Нет связи с сервером. Проверьте интернет и что backend запущен, затем нажмите «Обновить».'))
+  }
 
   if (!response.ok) {
-    let message = response.status === 403
-      ? t('Недостаточно прав: для этого действия нужна роль process:write.')
-      : t('Ошибка API ({status})', { status: response.status })
+    let message = friendlyStatus(response.status)
     try {
       const problem = (await response.json()) as ApiProblem
       message = problem.detail || problem.title || message
@@ -139,8 +155,8 @@ export const api = {
   listDefinitions: (token: string) =>
     request<ProcessDefinition[]>(token, '/api/v1/process-definitions'),
 
-  listTasks: (token: string, page = 0, size = 20) =>
-    request<TaskPage>(token, `/api/v1/tasks?page=${page}&size=${size}`),
+  listTasks: (token: string, page = 0, size = 20, query = '') =>
+    request<TaskPage>(token, `/api/v1/tasks?page=${page}&size=${size}${query ? `&q=${encodeURIComponent(query)}` : ''}`),
 
   deployDefinition: (token: string, body: { processKey: string; name: string; bpmnXml: string }) =>
     request<ProcessDefinition>(token, '/api/v1/process-definitions', {

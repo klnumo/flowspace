@@ -6,6 +6,8 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     cacheDir: process.env.VITE_CACHE_DIR || '/tmp/diplom-vite-cache',
+    // Source maps would publish the original sources together with the bundle.
+    build: { sourcemap: false },
     server: {
       proxy: {
         '/api': {

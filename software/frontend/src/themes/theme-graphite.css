@@ -1,0 +1,176 @@
+/* Вариант A2 «Графит»: строгая тёмная тема. Без свечений и неоновых градиентов:
+   глубина за счёт слоёв фона и тонких границ, один сдержанный акцент.
+   Подключается поверх theme.css (пока не импортирован, только для сравнения). */
+@import url('https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+  --font: 'Inter', system-ui, sans-serif;
+  --font-display: 'Inter Tight', 'Inter', system-ui, sans-serif;
+  /* Слои: фон → боковая панель → карточка → вложенный элемент */
+  --l0: #0c0d10;
+  --l1: #111317;
+  --l2: #16181d;
+  --l3: #1c1f25;
+  --ink: #ececef;
+  --ink-2: #b9bcc6;
+  --muted: #7d818d;
+  --line: #24272e;
+  --line-strong: #2f333b;
+  --canvas: var(--l0);
+  --surface: var(--l2);
+  --blue: #7b86f0;
+  --blue-dark: #949df5;
+  --accent: #7b86f0;
+  --accent-soft: rgb(123 134 240 / 12%);
+  --accent-soft-warm: var(--l3);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow: 0 1px 0 rgb(255 255 255 / 3%) inset, 0 1px 2px rgb(0 0 0 / 40%);
+  --shadow-lift: 0 1px 0 rgb(255 255 255 / 4%) inset, 0 8px 20px -10px rgb(0 0 0 / 70%);
+  color-scheme: dark;
+  color: var(--ink);
+  background: var(--canvas);
+}
+
+body { background: var(--l0); color: var(--ink); -webkit-font-smoothing: antialiased; }
+::selection { background: #3b4170; color: #fff; }
+h1, h2, h3, .page-heading h1, .modal h2, .stat-value, .an-tile > strong, .an-sla-value { font-family: var(--font-display); }
+
+/* Боковая панель */
+.sidebar { background: var(--l1); border-right: 1px solid var(--line); color: var(--ink-2); }
+.brand-mark { background: var(--l3); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: none; color: var(--ink); }
+.brand-copy span { color: var(--ink); font-family: var(--font-display); font-weight: 600; font-size: 18px; letter-spacing: -0.3px; }
+.brand-copy small, .nav-label { color: #5b5f6a; }
+.nav-item { color: #9a9ea9; border-radius: 8px; }
+.nav-item:hover { background: var(--l2); color: var(--ink); }
+.nav-item-active, .nav-item-active:hover { background: var(--l3); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.nav-item-active::before { background: var(--accent); width: 2px; }
+.nav-item-active svg { color: var(--accent); }
+.nav-count { background: var(--l3); color: var(--ink-2); }
+.nav-item-active .nav-count { background: var(--accent); color: #0c0d10; }
+.nav-count-alert { background: #d9534f; color: #fff; }
+.workspace-switch, .connection-card { background: var(--l2); border-color: var(--line); }
+.connection-card strong { color: var(--ink); }
+.connection-card span:not(.connection-dot) { color: var(--muted); }
+.sidebar .icon-button { color: var(--muted); }
+.sidebar .icon-button:hover { background: var(--l3); color: var(--ink); }
+.connection-dot-online, .api-status-connected > span { background: #4fb286; box-shadow: none; }
+
+/* Верхняя панель */
+.topbar { background: rgb(12 13 16 / 88%); border-bottom: 1px solid var(--line); backdrop-filter: blur(10px); }
+.breadcrumbs { color: var(--muted); }
+.breadcrumbs strong { color: var(--ink); }
+.api-status-connected { color: #7cc7a4; }
+.icon-button { color: var(--muted); }
+.icon-button:hover { background: var(--l3); color: var(--ink); }
+.language-switcher, .sidebar .language-switcher { background: var(--l2); border-color: var(--line); }
+.language-switcher button { color: var(--muted); }
+.language-switcher button[aria-pressed='true'] { background: var(--l3); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.notification-button i { background: #d9534f; }
+
+/* Заголовки */
+.page-heading { border-bottom: 1px solid var(--line); }
+.page-heading h1 { font-size: 36px; font-weight: 600; letter-spacing: -1.2px; color: var(--ink); }
+.page-heading p { color: var(--muted); }
+.section-heading h2, .panel-heading h2 { color: var(--ink); font-family: var(--font-display); font-weight: 600; letter-spacing: -0.2px; }
+.section-heading p, .panel-heading p { color: var(--muted); }
+
+/* Кнопки: светлая основная, без теней */
+.button { border-radius: 8px; font-weight: 600; }
+.button-primary { background: #ececef; border-color: #ececef; color: #0c0d10; box-shadow: none; }
+.button-primary:hover:not(:disabled) { background: #fff; border-color: #fff; transform: none; box-shadow: none; }
+.button-primary:disabled { background: var(--l3); border-color: var(--line-strong); color: var(--muted); opacity: 1; }
+.button-secondary { background: var(--l2); border-color: var(--line-strong); color: var(--ink); box-shadow: none; }
+.button-secondary:hover:not(:disabled) { background: var(--l3); border-color: #3a3f48; color: var(--ink); }
+.button-tonal { background: var(--l3); color: var(--ink); }
+.button-tonal:hover:not(:disabled) { background: #22262d; }
+.link-button, .panel-footer-link, .text-button { color: var(--accent); }
+
+/* Поля */
+input, textarea, select { background: var(--l1); border-color: var(--line-strong); color: var(--ink); }
+input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgb(123 134 240 / 18%); }
+select option { background: var(--l2); }
+.field > span { color: var(--ink-2); }
+input::placeholder, textarea::placeholder { color: #5b5f6a; }
+.search-field, .filter-button { background: var(--l1); border-color: var(--line-strong); color: var(--muted); }
+.search-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgb(123 134 240 / 18%); }
+.search-field input { color: var(--ink); }
+
+/* Карточки: плоские слои с тонкой границей */
+.panel, .stat-card, .table-card, .table-panel, .quick-action, .task-row, .instance-result,
+.connect-hint, .stage-note, .assignment-panel, .version-panel, .an-tile, .an-panel, .an-toolbar, .modeler-panel, .editor-surface {
+  background: var(--l2); border-color: var(--line); box-shadow: var(--shadow);
+}
+.task-row, .onboarding-step { background: var(--l1); }
+.stat-card::after { display: none; }
+.stat-card:hover, .quick-action:hover { transform: none; border-color: var(--line-strong); background: #181a20; box-shadow: var(--shadow-lift); }
+.task-row:hover { border-color: var(--line-strong); box-shadow: none; }
+.stat-value { color: var(--ink); font-size: 40px; font-weight: 600; letter-spacing: -1.5px; font-variant-numeric: tabular-nums; }
+.stat-top > span, .stat-trend { color: var(--muted); }
+.stat-icon, .stat-blue, .stat-amber, .stat-green, .stat-purple, .stat-red, .panel-heading-icon, .process-icon, .task-avatar,
+.quick-icon, .quick-action:nth-child(2) .quick-icon, .quick-action:nth-child(3) .quick-icon,
+.modal-icon, .modal-icon-green, .instance-result-icon, .an-tile-head i, .empty-inline-icon {
+  background: var(--l3); color: var(--ink-2); border: 1px solid var(--line);
+}
+.stat-red { color: #e0827e; }
+.quick-action strong, .recent-copy strong, .task-main > strong, .table-process strong, .onboarding-copy strong, .workspace-copy strong { color: var(--ink); }
+.quick-action span, .recent-copy span, .task-main > span, .task-date span, .onboarding-copy span { color: var(--muted); }
+.recent-item { border-bottom-color: var(--line); }
+.mono-badge, .soft-count { background: var(--l3); color: var(--ink-2); border: 1px solid var(--line); }
+.version-pill { background: var(--accent-soft); color: var(--blue-dark); }
+code { color: var(--ink-2); }
+
+/* Таблицы */
+thead th { background: var(--l1); color: var(--muted); border-bottom-color: var(--line); }
+tbody td { color: var(--ink-2); border-bottom-color: var(--line); }
+table tbody tr:hover { background: #181a20; }
+.table-foot { color: var(--muted); border-top-color: var(--line); }
+.task-toolbar, .table-toolbar, .editor-footer, .modal-footnote, .deploy-actions, .pagination, .task-list, .panel-heading { border-color: var(--line); }
+
+/* Статусы: приглушённые, без насыщенных заливок */
+.status-pill { font-weight: 600; }
+.status-active { background: rgb(214 170 90 / 12%); color: #d9b46e; }
+.status-complete { background: rgb(79 178 134 / 12%); color: #7cc7a4; }
+.status-pending { background: var(--accent-soft); color: var(--blue-dark); }
+.status-overdue { background: rgb(217 83 79 / 13%); color: #e0827e; }
+.task-row-overdue { border-color: #3a2526; box-shadow: inset 2px 0 0 #d9534f; }
+.task-due-overdue strong, .task-due-overdue small { color: #e0827e; }
+.task-date strong { color: var(--ink-2); }
+.overdue-banner, .alert-error { background: #1d1415; border-color: #3a2526; color: #e9a9a6; }
+.alert-success { background: var(--l3); border-color: var(--line-strong); border-left-color: #4fb286; color: var(--ink); box-shadow: 0 12px 28px -12px rgb(0 0 0 / 80%); }
+.assignment-warning { background: #1d1a12; border-color: #3a3322; color: #d9b46e; }
+
+/* Онбординг */
+.onboarding-step { border-color: var(--line); }
+.onboarding-step-done { background: var(--l1); border-color: var(--line); }
+.onboarding-step-done .onboarding-copy strong { color: var(--muted); }
+.onboarding-number { background: var(--l3); color: var(--ink); border: 1px solid var(--line-strong); }
+.onboarding-step-done .onboarding-number { background: var(--accent); border-color: var(--accent); color: #0c0d10; }
+.onboarding-copy strong em { color: var(--accent); }
+
+/* Пустые состояния */
+.empty-state { background: var(--l1); border: 1px dashed var(--line-strong); }
+.empty-icon, .empty-icon-green { background: var(--l3); color: var(--ink-2); border: 1px solid var(--line-strong); border-radius: 14px; }
+.empty-state h3 { color: var(--ink); font-family: var(--font-display); }
+.empty-state p { color: var(--muted); }
+
+/* Модальные окна */
+.modal-backdrop { background: rgb(0 0 0 / 62%); backdrop-filter: blur(3px); }
+.modal { background: var(--l2); border-color: var(--line-strong); box-shadow: 0 30px 70px -20px rgb(0 0 0 / 85%); }
+.modal-description, .modal-footnote { color: var(--muted); }
+.security-note { background: var(--l1); color: var(--muted); }
+
+/* Редактор и аналитика */
+.ai-draft-panel { background: var(--l2); border-bottom-color: var(--line); }
+.ai-badge { background: var(--l3); color: var(--ink); border: 1px solid var(--line-strong); }
+.bpmn-canvas .djs-container { background-color: #f1f1f3; background-image: radial-gradient(#d6d6dc 1px, transparent 1.2px); border-radius: 10px; }
+.an-layout { --an-secondary: #9aa0ad; --an-late: #d9534f; --an-track: var(--l3); }
+.an-line-primary { stroke: var(--accent); }
+.an-gridline { stroke: var(--line); }
+.an-periods { background: var(--l1); border-color: var(--line); }
+.an-periods button { color: var(--muted); }
+.an-periods button[aria-pressed='true'] { background: var(--l3); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.analytics-bar { background: var(--accent); }
+.analytics-bar-track { background: var(--l3); }
+.app-footer { color: #5b5f6a; border-top-color: var(--line); }
+* { scrollbar-color: #2f333b transparent; }

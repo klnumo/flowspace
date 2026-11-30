@@ -1,0 +1,245 @@
+# Production stack. Instructions: DEPLOY.md.
+#   cp .env.prod.example .env.prod   # fill in, chmod 600
+#   bash infra/prod/preflight.sh
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+# Only nginx (80/443) is published. Keycloak admin and Grafana listen on 127.0.0.1 (SSH tunnel).
+# Do not combine with docker-compose.yml (development).
+name: flowspace-prod
+
+x-defaults: &defaults
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  postgres:
+    <<: *defaults
+    build: ./infra/prod/postgres
+    image: flowspace/postgres:${APP_VERSION:-local}
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD}
+      DB_NAME: ${DB_NAME:-process_platform}
+      DB_USERNAME: ${DB_USERNAME:-process_platform}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      KC_DB_NAME: keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD:?Set KC_DB_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: during first initialisation the temporary server listens on the socket only.
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U postgres -d "$$DB_NAME"']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    shm_size: 128mb
+    mem_limit: ${POSTGRES_MEM_LIMIT:-1g}
+    cpus: ${POSTGRES_CPUS:-1.5}
+    networks: [db]
+
+  keycloak:
+    <<: *defaults
+    build:
+      context: ./software/backend/keycloak
+      dockerfile: Dockerfile.prod
+    image: flowspace/keycloak:${APP_VERSION:-local}
+    environment:
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD:?Set KC_DB_PASSWORD}
+      # Used only while the master realm has no administrator yet.
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?Set KEYCLOAK_ADMIN_USERNAME}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD}
+      KC_HOSTNAME: ${PUBLIC_URL:?Set PUBLIC_URL}
+      KC_HOSTNAME_ADMIN: http://localhost:${KEYCLOAK_ADMIN_PORT:-8081}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      # Explicit heap size: the JVM of this image does not see the container limit on recent kernels and would
+      # size the heap from the host memory (killed by the out-of-memory killer). Keep -Xmx well below mem_limit.
+      JAVA_OPTS_KC_HEAP: ${KEYCLOAK_HEAP_OPTS:--Xms256m -Xmx768m}
+      # Placeholders of the realm file, applied on the first import only.
+      PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL}
+      TENANT_ID: ${TENANT_ID:?Set TENANT_ID}
+    ports:
+      - "127.0.0.1:${KEYCLOAK_ADMIN_PORT:-8081}:8080"
+    healthcheck:
+      # The image has no curl: request /health/ready on the management port 9000 with bash.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"status": "UP"' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: ${KEYCLOAK_MEM_LIMIT:-1536m}
+    cpus: ${KEYCLOAK_CPUS:-1.5}
+    networks: [db, app]
+
+  backend:
+    <<: *defaults
+    build: ./software/backend
+    image: flowspace/backend:${APP_VERSION:-local}
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-process_platform}
+      DB_USERNAME: ${DB_USERNAME:-process_platform}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-10}
+      # "true" only for the first start and for a Flowable upgrade, after a backup.
+      FLOWABLE_SCHEMA_UPDATE: ${FLOWABLE_SCHEMA_UPDATE:-false}
+      KEYCLOAK_ISSUER_URI: ${PUBLIC_URL:?Set PUBLIC_URL}/realms/process-platform
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/process-platform/protocol/openid-connect/certs
+      LOCAL_AUTH_ENABLED: "false"
+      METRICS_PASSWORD: ${METRICS_PASSWORD:?Set METRICS_PASSWORD}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      ANALYTICS_MAX_ROWS: ${ANALYTICS_MAX_ROWS:-20000}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Realm roles / JWT groups that count as candidate groups of tasks.
+      CANDIDATE_GROUPS: ${CANDIDATE_GROUPS:-reviewers,managers,methodists,deans}
+      # AI providers (the process description is sent to the provider that answers).
+      AI_PROVIDER: ${AI_PROVIDER:-groq}
+      AI_FALLBACK_PROVIDERS: ${AI_FALLBACK_PROVIDERS:-auto}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-openrouter/free}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MAX_CORRECTIONS: ${AI_MAX_CORRECTIONS:-3}
+      # Must stay below the proxy timeout of /api/v1/ai/ (300 s).
+      AI_TIME_BUDGET: ${AI_TIME_BUDGET:-240s}
+      # E-mail notifications (empty SMTP_HOST switches them off), escalation, attachments, tariffs.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@flowspace.local}
+      APP_PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL}
+      ESCALATION_ENABLED: ${ESCALATION_ENABLED:-true}
+      ESCALATION_INTERVAL: ${ESCALATION_INTERVAL:-PT1M}
+      ATTACHMENT_MAX_BYTES: ${ATTACHMENT_MAX_BYTES:-5242880}
+      DEFAULT_PLAN: ${DEFAULT_PLAN:-FREE}
+      BILLING_ENFORCED: ${BILLING_ENFORCED:-true}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 90s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    # Longer than spring.lifecycle.timeout-per-shutdown-phase.
+    stop_grace_period: 40s
+    mem_limit: ${BACKEND_MEM_LIMIT:-1g}
+    cpus: ${BACKEND_CPUS:-2}
+    networks: [db, app]
+
+  frontend:
+    <<: *defaults
+    build:
+      context: ./software/frontend
+      dockerfile: Dockerfile.prod
+      args:
+        VITE_OIDC_AUTHORITY: ${PUBLIC_URL:?Set PUBLIC_URL}/realms/process-platform
+        VITE_OIDC_REDIRECT_URI: ${PUBLIC_URL:?Set PUBLIC_URL}/auth/callback
+    # The tag includes nothing about the domain: rebuild the image after changing PUBLIC_URL.
+    image: flowspace/frontend:${APP_VERSION:-local}
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?Set PUBLIC_HOST}
+      PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL}
+    volumes:
+      # fullchain.pem and privkey.pem, readable by uid/gid 101.
+      - ${TLS_CERT_DIR:-./certs}:/etc/nginx/certs:ro
+      - ${ACME_WEBROOT:-./certs/acme}:/var/www/acme:ro
+    ports:
+      - "${HTTP_PORT:-80}:8080"
+      - "${HTTPS_PORT:-443}:8443"
+    depends_on:
+      backend:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    mem_limit: ${FRONTEND_MEM_LIMIT:-256m}
+    cpus: ${FRONTEND_CPUS:-1}
+    networks: [app]
+
+  # Optional monitoring: add "--profile monitoring".
+  prometheus:
+    <<: *defaults
+    profiles: [monitoring]
+    build:
+      context: ./infra/monitoring/prometheus
+      args:
+        PROMETHEUS_CONFIG: prometheus.prod.yml
+    image: flowspace/prometheus:${APP_VERSION:-local}
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-15d}
+    secrets:
+      - metrics_password
+    volumes:
+      - prometheus-data:/prometheus
+    depends_on:
+      backend:
+        condition: service_healthy
+    mem_limit: ${PROMETHEUS_MEM_LIMIT:-512m}
+    cpus: 0.5
+    networks: [app]
+
+  grafana:
+    <<: *defaults
+    profiles: [monitoring]
+    build:
+      context: ./infra/monitoring
+      dockerfile: grafana/Dockerfile
+    image: flowspace/grafana:${APP_VERSION:-local}
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USERNAME:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    mem_limit: ${GRAFANA_MEM_LIMIT:-512m}
+    cpus: 0.5
+    networks: [app]
+
+secrets:
+  metrics_password:
+    environment: METRICS_PASSWORD
+
+networks:
+  # PostgreSQL has no route to the outside world.
+  db:
+    internal: true
+  app:
+
+volumes:
+  postgres-data:
+  prometheus-data:
+  grafana-data:

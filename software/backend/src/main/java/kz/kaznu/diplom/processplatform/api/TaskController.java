@@ -3,6 +3,7 @@ package kz.kaznu.diplom.processplatform.api;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import kz.kaznu.diplom.processplatform.api.dto.CompleteTaskRequest;
 import kz.kaznu.diplom.processplatform.api.dto.TaskPageResponse;
 import kz.kaznu.diplom.processplatform.security.TenantIdResolver;
@@ -36,10 +37,12 @@ public class TaskController {
     public TaskPageResponse list(
             Authentication authentication,
             @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
+            @RequestParam(required = false) @Size(max = 200) String q) {
         String tenantId = tenantIdResolver.requireTenantId(authentication);
         String subject = tenantIdResolver.requireSubject(authentication);
-        return taskService.listAssigned(tenantId, subject, tenantIdResolver.resolveGroups(authentication), page, size);
+        return taskService.listAssigned(
+                tenantId, subject, tenantIdResolver.resolveGroups(authentication), q, page, size);
     }
 
     @PostMapping("/{taskId}/claim")

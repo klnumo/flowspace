@@ -1,0 +1,151 @@
+/* Вариант B «Линия»: светлый минимализм, сильная типографика, монохром с одним акцентом.
+   Подключается поверх theme.css (пока не импортирован, только для сравнения). */
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&display=swap');
+
+:root {
+  --font: 'Geist', 'Inter', system-ui, sans-serif;
+  --font-display: 'Geist', 'Inter', system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, monospace;
+  --ink: #0a0a0a;
+  --ink-2: #333;
+  --muted: #737373;
+  --line: #ebebeb;
+  --line-strong: #dedede;
+  --canvas: #fafafa;
+  --surface: #fff;
+  --blue: #0a0a0a;
+  --blue-dark: #000;
+  --accent: #2f6bff;
+  --accent-soft: #f2f2f2;
+  --accent-soft-warm: #eef3ff;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow: 0 1px 2px rgb(0 0 0 / 4%);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 4%), 0 12px 24px -12px rgb(0 0 0 / 12%);
+  color: var(--ink);
+  background: var(--canvas);
+}
+
+body {
+  background:
+    linear-gradient(var(--canvas), var(--canvas)) padding-box,
+    var(--canvas);
+  font-size: 14px;
+  letter-spacing: -0.005em;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: #2f6bff; color: #fff; }
+h1, h2, h3, .page-heading h1, .modal h2, .stat-value, .an-tile > strong, .an-sla-value { font-family: var(--font-display); }
+
+/* Боковая панель: белая, разделитель — тонкая линия */
+.sidebar { background: #fff; border-right: 1px solid var(--line); color: var(--ink-2); }
+.brand-mark { background: #0a0a0a; border-radius: 9px; box-shadow: none; color: #fff; }
+.brand-copy span { color: var(--ink); font-family: var(--font-display); font-size: 17px; font-weight: 700; letter-spacing: -0.5px; }
+.brand-copy small { color: #a3a3a3; letter-spacing: 0.08em; font-size: 10px; }
+.nav-label { color: #a3a3a3; letter-spacing: 0.06em; }
+.nav-item { color: #525252; border-radius: 8px; }
+.nav-item > span:nth-child(2) { font-weight: 500; }
+.nav-item:hover { background: #f5f5f5; color: var(--ink); }
+.nav-item-active, .nav-item-active:hover { background: #f0f0f0; color: var(--ink); box-shadow: none; }
+.nav-item-active::before { display: none; }
+.nav-count { background: #ededed; color: var(--ink-2); }
+.nav-item-active .nav-count { background: #0a0a0a; color: #fff; }
+.nav-count-alert { background: #e5484d; color: #fff; }
+.connection-card { background: #fafafa; border-color: var(--line); }
+.connection-card strong { color: var(--ink); }
+.connection-card span:not(.connection-dot) { color: var(--muted); }
+.sidebar .icon-button { color: var(--muted); }
+.sidebar .icon-button:hover { background: #f0f0f0; color: var(--ink); }
+.connection-dot-online, .api-status-connected > span { background: #30a46c; box-shadow: 0 0 0 3px rgb(48 164 108 / 18%); }
+
+/* Верх */
+.topbar { background: rgb(250 250 250 / 80%); border-bottom: 1px solid var(--line); backdrop-filter: blur(12px); }
+.breadcrumbs strong { color: var(--ink); font-weight: 600; }
+.api-status-connected { color: #30a46c; }
+.icon-button:hover { background: #f0f0f0; color: var(--ink); }
+.language-switcher { background: #fff; border-color: var(--line); }
+.language-switcher button[aria-pressed='true'] { background: #0a0a0a; color: #fff; }
+.notification-button i { background: #e5484d; }
+
+/* Заголовок: крупный, плотный гротеск */
+.page-content { padding-top: 40px; }
+.page-heading { border-bottom: 1px solid var(--line); padding-bottom: 24px; margin-bottom: 28px; }
+.page-heading h1 { font-size: 44px; font-weight: 700; letter-spacing: -2.2px; line-height: 1; color: var(--ink); }
+.page-heading p { color: var(--muted); font-size: 15px; margin-top: 10px; }
+.section-heading h2, .panel-heading h2 { font-family: var(--font-display); font-size: 16px; font-weight: 600; letter-spacing: -0.3px; }
+
+/* Кнопки: чёрные, плотные */
+.button { border-radius: 8px; font-weight: 600; letter-spacing: -0.01em; min-height: 36px; }
+.button-primary { background: #0a0a0a; border-color: #0a0a0a; color: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 12%), inset 0 1px 0 rgb(255 255 255 / 12%); }
+.button-primary:hover:not(:disabled) { background: #262626; border-color: #262626; transform: none; box-shadow: 0 1px 2px rgb(0 0 0 / 12%); }
+.button-secondary { background: #fff; border-color: var(--line-strong); color: var(--ink); box-shadow: 0 1px 1px rgb(0 0 0 / 4%); }
+.button-secondary:hover:not(:disabled) { background: #fafafa; border-color: #c7c7c7; color: var(--ink); }
+.button-tonal { background: #f2f2f2; color: var(--ink); }
+.button-tonal:hover:not(:disabled) { background: #e8e8e8; }
+.link-button, .panel-footer-link, .text-button { color: var(--accent); }
+
+/* Поля */
+input, textarea, select { border-radius: 8px; border-color: var(--line-strong); }
+input:focus, textarea:focus, select:focus { border-color: #0a0a0a; box-shadow: 0 0 0 3px rgb(0 0 0 / 8%); }
+.search-field { border-radius: 8px; border-color: var(--line-strong); }
+.search-field:focus-within { border-color: #0a0a0a; box-shadow: 0 0 0 3px rgb(0 0 0 / 8%); }
+
+/* Карточки */
+.panel, .stat-card, .table-card, .table-panel, .quick-action, .task-row, .instance-result, .an-tile, .an-panel, .an-toolbar {
+  background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow);
+}
+.stat-card::after { display: none; }
+.stat-card:hover, .quick-action:hover { transform: none; border-color: #d4d4d4; box-shadow: var(--shadow-lift); }
+.stat-value { font-size: 40px; font-weight: 600; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
+.stat-blue, .stat-amber, .stat-green, .stat-purple, .stat-red, .panel-heading-icon, .process-icon, .task-avatar,
+.quick-icon, .quick-action:nth-child(2) .quick-icon, .quick-action:nth-child(3) .quick-icon, .modal-icon, .instance-result-icon, .an-tile-head i {
+  background: #f5f5f5; color: var(--ink); border: 1px solid var(--line);
+}
+.stat-red { color: #e5484d; }
+.quick-action strong { font-weight: 600; letter-spacing: -0.2px; }
+.recent-item { border-bottom: 1px solid var(--line); }
+.mono-badge, .soft-count { background: #f5f5f5; color: var(--ink-2); border: 1px solid var(--line); }
+.version-pill { background: #eef3ff; color: #2f6bff; }
+
+/* Таблицы */
+thead th { background: #fafafa; color: var(--muted); font-weight: 500; letter-spacing: 0; text-transform: none; font-size: 12px; }
+table tbody tr:hover { background: #fafafa; }
+
+/* Статусы: точки и мягкие подложки */
+.status-pill { font-weight: 500; }
+.status-active { background: #fff7e6; color: #ad5700; }
+.status-complete { background: #e9f9ef; color: #18794e; }
+.status-pending { background: #eef3ff; color: #2f6bff; }
+.status-overdue { background: #fff0f0; color: #ce2c31; }
+.task-row-overdue { box-shadow: inset 2px 0 0 #e5484d; border-color: #f4d1d2; }
+.task-due-overdue strong, .task-due-overdue small { color: #ce2c31; }
+.overdue-banner, .alert-error { background: #fff0f0; border-color: #f4d1d2; color: #ce2c31; }
+.alert-success { border-left-color: #30a46c; }
+
+/* Онбординг */
+.onboarding-step { background: #fff; }
+.onboarding-step-done { background: #fafafa; border-color: var(--line); }
+.onboarding-step-done .onboarding-copy strong { color: var(--muted); text-decoration: line-through; text-decoration-color: #c7c7c7; }
+.onboarding-number { background: #0a0a0a; }
+.onboarding-step-done .onboarding-number { background: #30a46c; }
+.onboarding-copy strong em { color: #30a46c; }
+
+/* Пустые состояния */
+.empty-state { background: radial-gradient(#e5e5e5 1px, transparent 1px) 0 0 / 16px 16px, #fff; border: 1px dashed var(--line-strong); }
+.empty-icon, .empty-icon-green { background: #fff; color: var(--ink); border: 1px solid var(--line); box-shadow: 0 8px 20px -10px rgb(0 0 0 / 20%); border-radius: 14px; }
+.empty-state h3 { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.4px; }
+
+/* Модальные окна */
+.modal-backdrop { background: rgb(0 0 0 / 35%); backdrop-filter: blur(2px); }
+.modal { border-radius: 14px; box-shadow: 0 0 0 1px rgb(0 0 0 / 6%), 0 24px 64px -16px rgb(0 0 0 / 30%); }
+
+/* Редактор, аналитика */
+.ai-draft-panel { background: #fff; border-bottom: 1px solid var(--line); }
+.ai-badge { background: #0a0a0a; color: #fff; }
+.bpmn-canvas .djs-container { background-image: radial-gradient(#e2e2e2 1px, transparent 1px); background-color: #fff; }
+.an-layout { --an-secondary: #2f6bff; --an-late: #e5484d; --an-track: #f0f0f0; }
+.an-line-primary { stroke: #0a0a0a; }
+.an-periods button[aria-pressed='true'] { background: #0a0a0a; color: #fff; }
+.analytics-bar { background: #0a0a0a; }
+.analytics-bar-track { background: #f0f0f0; }
+.app-footer { color: #a3a3a3; }

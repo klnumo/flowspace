@@ -1,0 +1,51 @@
+# Production profile (SPRING_PROFILES_ACTIVE=prod). Values without a default are mandatory.
+# ProductionSafetyCheck stops the start-up when the configuration is unsafe (see config/ProductionSafetyCheck).
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      pool-name: process-platform
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:10}
+      minimum-idle: ${DB_POOL_MIN_IDLE:2}
+      connection-timeout: 10000
+      validation-timeout: 5000
+      # Shorter than the idle timeouts of PostgreSQL proxies and firewalls.
+      max-lifetime: 1740000
+      keepalive-time: 300000
+  lifecycle:
+    # Time given to requests in flight on shutdown; keep it below the container stop_grace_period.
+    timeout-per-shutdown-phase: 30s
+
+flowable:
+  # "false": the engine only checks that its schema matches this version and refuses to start otherwise.
+  # Creating or upgrading the schema is an explicit step (first installation, Flowable upgrade) performed
+  # after a backup: start once with FLOWABLE_SCHEMA_UPDATE=true. See DEPLOY.md.
+  database-schema-update: ${FLOWABLE_SCHEMA_UPDATE:false}
+  # The sample process in resources/processes is for development only.
+  check-process-definitions: false
+
+process-platform:
+  security:
+    metrics:
+      allow-anonymous: false
+
+server:
+  shutdown: graceful
+  # Trust X-Forwarded-* from the reverse proxy. The backend port must not be reachable from outside,
+  # and the proxy must overwrite these headers (infra/prod/nginx).
+  forward-headers-strategy: framework
+  max-http-request-header-size: 16KB
+  tomcat:
+    max-http-form-post-size: 2MB
+    max-swallow-size: 8MB
+    connection-timeout: 20s
+  compression:
+    enabled: false
+
+logging:
+  level:
+    root: ${LOG_LEVEL:INFO}
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] %logger{40} - %msg%n"

@@ -124,6 +124,7 @@ function Report({ report }: { report: AnalyticsReport }) {
 
   return (
     <>
+      {report.truncated && <div className="an-notice" role="status"><CircleHelp size={16} />{t('Данных за период слишком много: длительности, шаги и динамика посчитаны только по самым новым записям. Выберите меньший период.')}</div>}
       <h2 className="an-section-title">{t('Экземпляры процессов')}</h2>
       <div className="an-tiles">
         <Tile label={t('Запущено')} value={String(instances.startedCount)} hint={t('За последние {days} дн.', { days: periodDays })} icon={<Play size={16} />} />

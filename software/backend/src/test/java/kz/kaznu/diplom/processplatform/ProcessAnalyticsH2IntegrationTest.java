@@ -20,13 +20,16 @@ import java.util.Map;
 import java.util.function.ToLongFunction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:process-analytics-test;DB_CLOSE_DELAY=-1",
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",
-        "spring.datasource.password="
+        "spring.datasource.password=",
+        // A batch smaller than the data: the report must be assembled from several pages.
+        "process-platform.analytics.batch-size=2"
 })
 class ProcessAnalyticsH2IntegrationTest {
 
@@ -77,6 +80,7 @@ class ProcessAnalyticsH2IntegrationTest {
 
         ProcessAnalyticsResponse report = analyticsService.summarize(TENANT, 30, Instant.now().plusSeconds(5));
 
+        assertFalse(report.truncated());
         assertEquals(5, report.instances().startedCount());
         assertEquals(1, report.instances().completedCount());
         assertEquals(4, report.instances().activeCount());

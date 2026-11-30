@@ -114,10 +114,6 @@ const editor: Dictionary = {
   // templates
   'Заявка на отпуск': { kk: 'Демалысқа өтініш', en: 'Vacation request' },
   'Справка об обучении': { kk: 'Оқу туралы анықтама', en: 'Study certificate' },
-  'Студент подаёт заявку, методист и декан последовательно утверждают её.': { kk: 'Студент өтініш береді, әдіскер мен декан дәйекті түрде бекітеді.', en: 'A student submits a request; a methodist and the dean approve it in turn.' },
-  'Группа methodists утверждает за 1 день': { kk: 'methodists тобы 1 күнде бекітеді', en: 'The methodists group approves within 1 day' },
-  'Группа deans утверждает за 1 день': { kk: 'deans тобы 1 күнде бекітеді', en: 'The deans group approves within 1 day' },
-  'Отказ на любом шаге завершает процесс': { kk: 'Кез келген қадамдағы бас тарту процесті аяқтайды', en: 'A refusal at any step ends the process' },
   'Сотрудник оформляет заявку, руководитель согласует, кадры оформляют отпуск.': { kk: 'Қызметкер өтінім рәсімдейді, басшы келіседі, кадр бөлімі демалысты рәсімдейді.', en: 'An employee files a request, the manager approves it, HR processes the leave.' },
   'Группа managers согласует за 2 дня': { kk: 'managers тобы 2 күнде келіседі', en: 'The managers group approves within 2 days' },
   'Группа reviewers оформляет за 3 дня': { kk: 'reviewers тобы 3 күнде рәсімдейді', en: 'The reviewers group processes it within 3 days' },

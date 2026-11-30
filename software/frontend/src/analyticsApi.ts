@@ -36,6 +36,8 @@ export interface AnalyticsReport extends Omit<ProcessAnalytics, 'tasks'> {
   instances: InstanceSummary
   overdue: OverdueSummary
   daily: DailyAnalytics[]
+  /** Истории за период больше, чем сервер читает за раз: детали посчитаны по самым новым записям. */
+  truncated: boolean
 }
 
 export const analyticsApi = {

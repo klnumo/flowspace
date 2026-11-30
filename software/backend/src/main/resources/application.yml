@@ -11,12 +11,45 @@ spring:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:}
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
+  flyway:
+    # Own tables only (app_*): db/migration. Flowable manages ACT_*/FLW_* itself. A schema that already has
+    # tables is baselined at version 0, so V1 (idempotent) runs on existing installations too.
+    baseline-on-migrate: true
+    baseline-version: "0"
+
+  servlet:
+    multipart:
+      # Task attachments; the application limit is process-platform.attachments.max-bytes.
+      max-file-size: 5MB
+      max-request-size: 6MB
 
 flowable:
   database-schema-update: true
   async-executor-activate: false
 
 process-platform:
+  mail:
+    # E-mail copies of notifications. An empty SMTP_HOST switches them off.
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    starttls: ${SMTP_STARTTLS:false}
+    from: ${MAIL_FROM:no-reply@flowspace.local}
+    # Link to the user interface placed into e-mails.
+    app-url: ${APP_PUBLIC_URL:http://localhost:5173}
+    # Address of the single Basic Auth account (local mode has no e-mail claim).
+    local-user-email: ${LOCAL_AUTH_EMAIL:student@example.local}
+  escalation:
+    # Reminders and escalation of overdue tasks (flowable:escalationUser / escalationGroup / escalateAfter).
+    enabled: ${ESCALATION_ENABLED:true}
+    interval: ${ESCALATION_INTERVAL:PT1M}
+  attachments:
+    max-bytes: ${ATTACHMENT_MAX_BYTES:5242880}
+  billing:
+    # Demonstration tariffs (no real payments): plan of organisations that have not chosen one.
+    default-plan: ${DEFAULT_PLAN:FREE}
+    enforced: ${BILLING_ENFORCED:true}
   security:
     local-auth-enabled: ${LOCAL_AUTH_ENABLED:false}
     local-tenant: ${LOCAL_AUTH_TENANT:demo}
@@ -25,6 +58,18 @@ process-platform:
     local-groups: ${LOCAL_AUTH_GROUPS:reviewers,managers,methodists,deans}
     # Only these JWT groups / realm roles count as candidate groups; other roles are ignored.
     candidate-groups: ${CANDIDATE_GROUPS:reviewers,managers,methodists,deans}
+    metrics:
+      # /actuator/prometheus. With a password: HTTP Basic for this account only. Without one it is open when
+      # allow-anonymous is true (local development) and closed otherwise (profile prod).
+      username: ${METRICS_USERNAME:metrics}
+      password: ${METRICS_PASSWORD:}
+      allow-anonymous: ${METRICS_ALLOW_ANONYMOUS:true}
+    cors:
+      # Comma-separated origins allowed to call /api from a browser; empty = same origin only. "*" is rejected.
+      allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+  analytics:
+    # Upper bound of history rows read per query; the report is marked "truncated" when it is reached.
+    max-rows: ${ANALYTICS_MAX_ROWS:20000}
   ai:
     # AI_PROVIDER selects the primary preset below: groq | gemini | openrouter | ollama.
     # AI_BASE_URL / AI_MODEL / AI_API_KEY override the primary preset when set.
@@ -68,6 +113,12 @@ management:
   endpoint:
     health:
       show-details: never
+      # /actuator/health/liveness and /actuator/health/readiness (readiness includes the database).
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
     prometheus:
       enabled: true
   metrics:

@@ -5,6 +5,14 @@
 **/.env
 **/.env.*
 !**/.env.example
+!.env.prod.example
+
+# TLS certificates, keys and database backups
+/certs/
+/backups/
+*.pem
+*.key
+*.dump
 
 # Java / Maven
 **/target/

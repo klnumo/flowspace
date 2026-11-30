@@ -5,12 +5,16 @@ import kz.kaznu.diplom.processplatform.api.dto.InstanceSummaryResponse;
 import kz.kaznu.diplom.processplatform.api.dto.OverdueSummaryResponse;
 import kz.kaznu.diplom.processplatform.api.dto.ProcessAnalyticsResponse;
 import kz.kaznu.diplom.processplatform.api.dto.TaskAnalyticsResponse;
+import org.flowable.common.engine.api.query.Query;
 import org.flowable.engine.HistoryService;
 import org.flowable.engine.RepositoryService;
 import org.flowable.engine.history.HistoricActivityInstance;
 import org.flowable.engine.history.HistoricProcessInstance;
+import org.flowable.engine.history.HistoricProcessInstanceQuery;
 import org.flowable.engine.repository.ProcessDefinition;
 import org.flowable.task.api.history.HistoricTaskInstance;
+import org.flowable.task.api.history.HistoricTaskInstanceQuery;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,11 +26,12 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -35,52 +40,80 @@ public class ProcessAnalyticsService {
 
     private final HistoryService historyService;
     private final RepositoryService repositoryService;
+    private final int maxRows;
+    private final int batchSize;
 
-    public ProcessAnalyticsService(HistoryService historyService, RepositoryService repositoryService) {
+    public ProcessAnalyticsService(
+            HistoryService historyService,
+            RepositoryService repositoryService,
+            @Value("${process-platform.analytics.max-rows:20000}") int maxRows,
+            @Value("${process-platform.analytics.batch-size:500}") int batchSize) {
+        if (maxRows < 1 || batchSize < 1) {
+            throw new IllegalArgumentException("process-platform.analytics limits must be positive");
+        }
         this.historyService = historyService;
         this.repositoryService = repositoryService;
+        this.maxRows = maxRows;
+        this.batchSize = batchSize;
     }
 
+    /**
+     * History is read in batches, newest first, and reduced on the fly to durations and counters, so entities are
+     * not accumulated in memory. Each query reads at most {@code max-rows} rows; if there are more, the report is
+     * marked {@code truncated}: instance and task totals stay exact, while durations, late completions, per-step
+     * figures and daily dynamics describe only the rows read.
+     */
     @Transactional(readOnly = true)
     public ProcessAnalyticsResponse summarize(String tenantId, int days, Instant now) {
         Instant from = now.minus(days, ChronoUnit.DAYS);
         Date fromDate = Date.from(from);
         Date nowDate = Date.from(now);
+        boolean truncated = false;
 
-        List<HistoricActivityInstance> activities = historyService
+        StepAccumulator steps = new StepAccumulator();
+        truncated |= forEachRow(historyService
                 .createHistoricActivityInstanceQuery()
                 .activityTenantId(tenantId)
                 .activityType("userTask")
                 .finished()
                 .finishedAfter(fromDate)
                 .finishedBefore(nowDate)
-                .list();
+                .orderByHistoricActivityInstanceEndTime().desc()
+                .orderByHistoricActivityInstanceId().asc(), steps::addActivity);
 
         // Завершённые за период задачи; удалённые (отменённые) не учитываются.
-        List<HistoricTaskInstance> completedTasks = historyService
-                .createHistoricTaskInstanceQuery()
-                .taskTenantId(tenantId)
-                .finished()
-                .taskWithoutDeleteReason()
-                // Flowable 7.0.1: top-level taskCompletedAfter/Before are joined with an unparenthesized SQL OR,
-                // which drops the tenant filter. Inside or()/endOr() the condition is parenthesized; the upper
-                // bound is applied below.
-                .or().taskCompletedAfter(fromDate).endOr()
-                .list()
-                .stream()
-                .filter(task -> task.getEndTime() != null && task.getEndTime().before(nowDate))
-                .toList();
-        List<HistoricTaskInstance> completedLate = completedTasks.stream()
-                .filter(ProcessAnalyticsService::isCompletedLate)
-                .toList();
+        Map<LocalDate, Long> tasksByDay = new HashMap<>();
+        Map<LocalDate, Long> lateByDay = new HashMap<>();
+        long[] completedLate = new long[1];
+        truncated |= forEachRow(completedTasks(tenantId, fromDate, nowDate)
+                .orderByHistoricTaskInstanceEndTime().desc()
+                .orderByTaskId().asc(), task -> {
+            if (task.getEndTime() == null || !task.getEndTime().before(nowDate)) {
+                return;
+            }
+            countDay(tasksByDay, task.getEndTime());
+            if (isCompletedLate(task)) {
+                completedLate[0]++;
+                countDay(lateByDay, task.getEndTime());
+                steps.addOverdue(task);
+            }
+        });
+        long completedTaskCount = completedTasks(tenantId, fromDate, nowDate).count();
+        long completedWithoutDueDate = completedTasks(tenantId, fromDate, nowDate).withoutTaskDueDate().count();
 
         // Открытые задачи — срез на текущий момент, независимо от выбранного периода.
-        List<HistoricTaskInstance> openOverdue = historyService
+        truncated |= forEachRow(historyService
                 .createHistoricTaskInstanceQuery()
                 .taskTenantId(tenantId)
                 .unfinished()
                 .taskDueBefore(nowDate)
-                .list();
+                .orderByTaskDueDate().asc()
+                .orderByTaskId().asc(), steps::addOverdue);
+        long openOverdue = historyService.createHistoricTaskInstanceQuery()
+                .taskTenantId(tenantId)
+                .unfinished()
+                .taskDueBefore(nowDate)
+                .count();
         long openCount = historyService.createHistoricTaskInstanceQuery()
                 .taskTenantId(tenantId)
                 .unfinished()
@@ -91,72 +124,112 @@ public class ProcessAnalyticsService {
                 .withoutTaskDueDate()
                 .count();
 
-        List<HistoricProcessInstance> startedInstances = historyService
+        Map<LocalDate, Long> startedByDay = new HashMap<>();
+        HistoricProcessInstanceQuery started = historyService
                 .createHistoricProcessInstanceQuery()
                 .processInstanceTenantId(tenantId)
                 .startedAfter(fromDate)
-                .startedBefore(nowDate)
-                .list();
-        List<HistoricProcessInstance> completedInstances = historyService
+                .startedBefore(nowDate);
+        long startedCount = started.count();
+        truncated |= forEachRow(started
+                .orderByProcessInstanceStartTime().desc()
+                .orderByProcessInstanceId().asc(), instance -> countDay(startedByDay, instance.getStartTime()));
+
+        Map<LocalDate, Long> finishedByDay = new HashMap<>();
+        // Sum and number of durations of completed instances, for the average.
+        long[] instanceDurations = new long[2];
+        HistoricProcessInstanceQuery completed = historyService
                 .createHistoricProcessInstanceQuery()
                 .processInstanceTenantId(tenantId)
                 .finished()
                 .notDeleted()
                 .finishedAfter(fromDate)
-                .finishedBefore(nowDate)
-                .list();
+                .finishedBefore(nowDate);
+        long completedCount = completed.count();
+        truncated |= forEachRow(completed
+                .orderByProcessInstanceEndTime().desc()
+                .orderByProcessInstanceId().asc(), instance -> {
+            countDay(finishedByDay, instance.getEndTime());
+            if (instance.getStartTime() != null && instance.getEndTime() != null) {
+                long duration = durationMillis(instance.getStartTime(), instance.getEndTime());
+                if (duration >= 0) {
+                    instanceDurations[0] += duration;
+                    instanceDurations[1]++;
+                }
+            }
+        });
         long activeInstances = historyService.createHistoricProcessInstanceQuery()
                 .processInstanceTenantId(tenantId)
                 .unfinished()
                 .count();
+        double averageInstanceMillis = instanceDurations[1] == 0
+                ? 0
+                : (double) instanceDurations[0] / instanceDurations[1];
 
         return new ProcessAnalyticsResponse(
                 now,
                 from,
                 now,
-                taskMetrics(tenantId, activities, completedLate, openOverdue),
-                instanceSummary(startedInstances, completedInstances, activeInstances),
-                overdueSummary(completedTasks, completedLate.size(), openOverdue.size(),
-                        openCount, openCount - openWithoutDueDate),
-                dailyMetrics(from, now, startedInstances, completedInstances, completedTasks));
+                taskMetrics(tenantId, steps),
+                new InstanceSummaryResponse(
+                        startedCount, completedCount, activeInstances, toSeconds(averageInstanceMillis)),
+                overdueSummary(completedTaskCount, completedTaskCount - completedWithoutDueDate,
+                        completedLate[0], openOverdue, openCount, openCount - openWithoutDueDate),
+                dailyMetrics(from, now, startedByDay, finishedByDay, tasksByDay, lateByDay),
+                truncated);
     }
 
-    private List<TaskAnalyticsResponse> taskMetrics(
-            String tenantId,
-            List<HistoricActivityInstance> activities,
-            List<HistoricTaskInstance> completedLate,
-            List<HistoricTaskInstance> openOverdue) {
-        List<HistoricTaskInstance> overdueTasks = Stream.concat(completedLate.stream(), openOverdue.stream())
-                .filter(task -> task.getProcessDefinitionId() != null && !task.getProcessDefinitionId().isBlank())
-                .toList();
-        Map<String, String> definitionKeys = definitionKeys(tenantId, Stream.concat(
-                        activities.stream().map(HistoricActivityInstance::getProcessDefinitionId),
-                        overdueTasks.stream().map(HistoricTaskInstance::getProcessDefinitionId))
-                .collect(Collectors.toSet()));
+    private HistoricTaskInstanceQuery completedTasks(String tenantId, Date from, Date to) {
+        // Flowable 7.0.1: top-level taskCompletedAfter/Before are joined with an unparenthesized SQL OR, which
+        // drops the tenant filter. Each bound therefore gets its own or()/endOr() block, which is parenthesized.
+        return historyService
+                .createHistoricTaskInstanceQuery()
+                .taskTenantId(tenantId)
+                .finished()
+                .taskWithoutDeleteReason()
+                .or().taskCompletedAfter(from).endOr()
+                .or().taskCompletedBefore(to).endOr();
+    }
 
+    /** Passes at most {@code maxRows} rows to {@code consumer}; returns true if more rows exist. */
+    private <T> boolean forEachRow(Query<?, T> query, Consumer<T> consumer) {
+        int offset = 0;
+        while (offset < maxRows) {
+            int limit = Math.min(batchSize, maxRows - offset);
+            List<T> rows = query.listPage(offset, limit);
+            rows.forEach(consumer);
+            if (rows.size() < limit) {
+                return false;
+            }
+            offset += limit;
+        }
+        return !query.listPage(offset, 1).isEmpty();
+    }
+
+    private List<TaskAnalyticsResponse> taskMetrics(String tenantId, StepAccumulator steps) {
+        Set<String> definitionIds = Stream.concat(
+                        steps.durations.keySet().stream(), steps.overdue.keySet().stream())
+                .map(StepSource::processDefinitionId)
+                .collect(Collectors.toSet());
+        Map<String, String> definitionKeys = definitionKeys(tenantId, definitionIds);
+
+        // Версии одного процесса объединяются по ключу определения.
         Map<TaskKey, List<Long>> durations = new LinkedHashMap<>();
         Map<TaskKey, String> names = new LinkedHashMap<>();
-        for (HistoricActivityInstance activity : activities) {
-            if (activity.getStartTime() == null || activity.getEndTime() == null) {
-                continue;
-            }
-            long duration = durationMillis(activity.getStartTime(), activity.getEndTime());
-            if (duration < 0) {
-                continue;
-            }
-            TaskKey key = taskKey(definitionKeys, activity.getProcessDefinitionId(), activity.getActivityId());
-            durations.computeIfAbsent(key, ignored -> new ArrayList<>()).add(duration);
-            names.putIfAbsent(key, activity.getActivityName());
-        }
+        steps.durations.forEach((source, values) -> {
+            TaskKey key = taskKey(definitionKeys, source.processDefinitionId(), source.taskDefinitionKey());
+            durations.computeIfAbsent(key, ignored -> new ArrayList<>()).addAll(values);
+            names.putIfAbsent(key, steps.activityNames.get(source));
+        });
 
         // Шаг только с открытыми просроченными задачами тоже попадает в отчёт (completedCount = 0).
         Map<TaskKey, Long> overdueCounts = new LinkedHashMap<>();
-        for (HistoricTaskInstance task : overdueTasks) {
-            TaskKey key = taskKey(definitionKeys, task.getProcessDefinitionId(), task.getTaskDefinitionKey());
-            overdueCounts.merge(key, 1L, Long::sum);
+        steps.overdue.forEach((source, count) -> {
+            TaskKey key = taskKey(definitionKeys, source.processDefinitionId(), source.taskDefinitionKey());
+            overdueCounts.merge(key, count, Long::sum);
             durations.computeIfAbsent(key, ignored -> new ArrayList<>());
-            names.putIfAbsent(key, task.getName());
-        }
+            names.putIfAbsent(key, steps.overdueNames.get(source));
+        });
 
         return durations.entrySet().stream()
                 .map(entry -> toResponse(
@@ -187,32 +260,18 @@ public class ProcessAnalyticsService {
         return new TaskKey(definitionKeys.getOrDefault(definitionId, definitionId), taskKey);
     }
 
-    private static InstanceSummaryResponse instanceSummary(
-            List<HistoricProcessInstance> started,
-            List<HistoricProcessInstance> completed,
-            long activeCount) {
-        double averageMillis = completed.stream()
-                .filter(instance -> instance.getStartTime() != null && instance.getEndTime() != null)
-                .mapToLong(instance -> durationMillis(instance.getStartTime(), instance.getEndTime()))
-                .filter(duration -> duration >= 0)
-                .average()
-                .orElse(0);
-        return new InstanceSummaryResponse(
-                started.size(), completed.size(), activeCount, toSeconds(averageMillis));
-    }
-
     private static OverdueSummaryResponse overdueSummary(
-            List<HistoricTaskInstance> completed,
+            long completedCount,
+            long completedWithDueDate,
             long completedLate,
             long openOverdue,
             long openCount,
             long openWithDueDate) {
-        long withDueDate = openWithDueDate
-                + completed.stream().filter(task -> task.getDueDate() != null).count();
+        long withDueDate = openWithDueDate + completedWithDueDate;
         long overdue = completedLate + openOverdue;
         double share = withDueDate == 0 ? 0 : (double) overdue / withDueDate;
         return new OverdueSummaryResponse(
-                completed.size(), openCount, withDueDate, completedLate, openOverdue, overdue,
+                completedCount, openCount, withDueDate, completedLate, openOverdue, overdue,
                 Math.round(share * 10_000) / 10_000.0);
     }
 
@@ -220,16 +279,10 @@ public class ProcessAnalyticsService {
     private static List<DailyAnalyticsResponse> dailyMetrics(
             Instant from,
             Instant now,
-            List<HistoricProcessInstance> startedInstances,
-            List<HistoricProcessInstance> completedInstances,
-            List<HistoricTaskInstance> completedTasks) {
-        Map<LocalDate, Long> started = countByDay(startedInstances, HistoricProcessInstance::getStartTime);
-        Map<LocalDate, Long> finished = countByDay(completedInstances, HistoricProcessInstance::getEndTime);
-        Map<LocalDate, Long> tasks = countByDay(completedTasks, HistoricTaskInstance::getEndTime);
-        Map<LocalDate, Long> late = countByDay(
-                completedTasks.stream().filter(ProcessAnalyticsService::isCompletedLate).toList(),
-                HistoricTaskInstance::getEndTime);
-
+            Map<LocalDate, Long> started,
+            Map<LocalDate, Long> finished,
+            Map<LocalDate, Long> tasks,
+            Map<LocalDate, Long> late) {
         return toUtcDate(from).datesUntil(toUtcDate(now).plusDays(1))
                 .map(date -> new DailyAnalyticsResponse(
                         date,
@@ -240,11 +293,10 @@ public class ProcessAnalyticsService {
                 .toList();
     }
 
-    private static <T> Map<LocalDate, Long> countByDay(List<T> items, Function<T, Date> time) {
-        return items.stream()
-                .map(time)
-                .filter(value -> value != null)
-                .collect(Collectors.groupingBy(value -> toUtcDate(value.toInstant()), Collectors.counting()));
+    private static void countDay(Map<LocalDate, Long> counts, Date time) {
+        if (time != null) {
+            counts.merge(toUtcDate(time.toInstant()), 1L, Long::sum);
+        }
     }
 
     private static LocalDate toUtcDate(Instant instant) {
@@ -289,5 +341,39 @@ public class ProcessAnalyticsService {
     }
 
     private record TaskKey(String processDefinitionKey, String taskDefinitionKey) {
+    }
+
+    private record StepSource(String processDefinitionId, String taskDefinitionKey) {
+    }
+
+    /** Compact per-step data collected while history rows are streamed. */
+    private static final class StepAccumulator {
+
+        private final Map<StepSource, List<Long>> durations = new LinkedHashMap<>();
+        private final Map<StepSource, String> activityNames = new HashMap<>();
+        private final Map<StepSource, Long> overdue = new LinkedHashMap<>();
+        private final Map<StepSource, String> overdueNames = new HashMap<>();
+
+        private void addActivity(HistoricActivityInstance activity) {
+            if (activity.getStartTime() == null || activity.getEndTime() == null) {
+                return;
+            }
+            long duration = durationMillis(activity.getStartTime(), activity.getEndTime());
+            if (duration < 0) {
+                return;
+            }
+            StepSource source = new StepSource(activity.getProcessDefinitionId(), activity.getActivityId());
+            durations.computeIfAbsent(source, ignored -> new ArrayList<>()).add(duration);
+            activityNames.putIfAbsent(source, activity.getActivityName());
+        }
+
+        private void addOverdue(HistoricTaskInstance task) {
+            if (task.getProcessDefinitionId() == null || task.getProcessDefinitionId().isBlank()) {
+                return;
+            }
+            StepSource source = new StepSource(task.getProcessDefinitionId(), task.getTaskDefinitionKey());
+            overdue.merge(source, 1L, Long::sum);
+            overdueNames.putIfAbsent(source, task.getName());
+        }
     }
 }

@@ -12,7 +12,7 @@ npm install
 npm run dev
 ```
 
-Dev server проксирует `/api` на `http://localhost:8080`. Для другого адреса скопируйте `.env.example` в `.env.local` и задайте `VITE_BACKEND_ORIGIN`. Если backend имеет собственный публичный URL, задайте `VITE_API_BASE_URL`; запросы тогда пойдут напрямую на него.
+В общей папке VirtualBox/SMB, где создание npm symlink запрещено, используйте `npm install --bin-links=false`. Dev server проксирует `/api` на `http://localhost:8080`. Для другого адреса скопируйте `.env.example` в `.env.local` и задайте `VITE_BACKEND_ORIGIN`. Если backend имеет собственный публичный URL, задайте `VITE_API_BASE_URL`; запросы тогда пойдут напрямую на него.
 
 ```sh
 npm run build
